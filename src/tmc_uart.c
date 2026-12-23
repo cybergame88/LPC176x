@@ -179,8 +179,6 @@ static inline void rcv (void)
 
     bool inbit = DIGITAL_IN(active_uart->port, active_uart->bit);
 
-    hal.coolant.set_state((coolant_state_t){1});
-
     if (rx_buf.bit_count == -1) {                               // -1 means waiting for START (0)
         if (!inbit) {
             rx_buf.bit_count = 0;                               // 0: START bit received (low)
@@ -204,8 +202,6 @@ static inline void rcv (void)
         }
         rx_buf.bit_count++;                                     // Preprare for next bit
     }
-
-    hal.coolant.set_state((coolant_state_t){0});
 }
 
 static void stop_listening (void)
