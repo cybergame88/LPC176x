@@ -138,8 +138,10 @@ code,.mono{font-family:Consolas,monospace}
     <button id="export">Tải file lệnh</button>
     <button id="backup" disabled>Sao lưu cài đặt của board</button>
     <button id="importBtn">Mở file cài đặt</button>
+    <button id="wipe">Về mặc định</button>
     <input type="file" id="import" accept=".txt,.nc,.settings" hidden>
   </div>
+  <p style="margin:12px 0 0">Các giá trị đang nhập được tự lưu trên trình duyệt này và hiện lại ở lần mở sau.</p>
 </section>
 
 <section id="align">
@@ -372,7 +374,7 @@ function refresh(){drawDia();
   if(!ids.length)$('diff').innerHTML='<tbody><tr><td>Không có gì thay đổi so với board.</td></tr></tbody>';
   const spCh=!!cur&&ids.some(i=>i>=30&&i<=36||i==16);$('spConfirm').hidden=!spCh;$('spConfirm').style.display=spCh?'block':'none';
   $('write').disabled=busy||!port||!cur||!ids.length||e.length>0||(spCh&&!$('spOff').checked);$('export').disabled=e.length>0;
-  $('backup').disabled=$('reload').disabled=!cur||busy;$('connect').disabled=busy;$('connect').classList.toggle('pri',!port);$('state').classList.toggle('on',!!port);$('unlock').disabled=$('reset').disabled=busy;$('live').hidden=!port;$('jogBox').querySelectorAll('.row button:not(#jogStop)').forEach(b=>b.disabled=!port||busy||!$('alSafe').checked);$('jogStop').disabled=!port;$('steps').querySelectorAll('.cap').forEach(b=>b.disabled=!port);$('fw').disabled=!!port||busy;$('use').disabled=busy}
+  $('backup').disabled=$('reload').disabled=!cur||busy;$('connect').disabled=busy;$('connect').classList.toggle('pri',!port);$('state').classList.toggle('on',!!port);$('unlock').disabled=$('reset').disabled=busy;$('live').hidden=!port;$('jogBox').querySelectorAll('.row button:not(#jogStop)').forEach(b=>b.disabled=!port||busy||!$('alSafe').checked);$('jogStop').disabled=!port;$('steps').querySelectorAll('.cap').forEach(b=>b.disabled=!port);$('fw').disabled=!!port||busy;$('wipe').disabled=!!port||busy;persist();$('use').disabled=busy}
 function say(t,c=''){$('msg').innerHTML='';if(t){const x=document.createElement('div');x.className='note '+c;x.textContent=t;$('msg').append(x)}}
 function log(t){const l=$('log');l.textContent=(l.textContent+t+'\n').slice(-20000);l.scrollTop=l.scrollHeight}
 function save(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
@@ -525,7 +527,21 @@ $('jogHome').onclick=()=>run(async()=>{await command('$H',180000);say('Homing xo
 $('jogStop').onclick=()=>{if(!writer||!port)return;const homing=!!pending;writer.write(new Uint8Array([homing||!/^(Idle|Jog)/.test(lastState)?0x18:0x85])).catch(()=>{});if(pending){const p=pending;pending=null;clearTimeout(p.t);p.rej(new Error('Đã dừng'))}};
 $('alSafe').addEventListener('change',()=>refresh());
 
-build();fillForm({});
+const STORE='skr14-config',NOSAVE=/^(fw|use|spOff|alSafe|alok_.*)$/; // các ô xác nhận an toàn luôn phải đánh dấu lại
+const snap=()=>({all:ALL,n:AX.length,extra,dirty,form:grab(NOSAVE)});
+/* ---- Lưu trên trình duyệt để lần sau mở lại ---- */
+// snap() trả về trạng thái cần lưu; ghi tối đa mỗi 0,6 giây và khi rời trang
+let saveT=0,saveOff=false,saved='';
+function persist(now){if(saveOff)return;if(!now){if(!saveT)saveT=setTimeout(()=>persist(true),600);return}clearTimeout(saveT);saveT=0;try{const o=snap(),t=JSON.stringify(o);if(t!==saved){localStorage.setItem(STORE,JSON.stringify({...o,t:Date.now()}));saved=t}}catch{}}
+const stored=()=>{try{return JSON.parse(localStorage.getItem(STORE)||'null')}catch{return null}};
+addEventListener('pagehide',()=>persist(true));
+// Bấm hai lần để tránh xóa nhầm
+let wipeT=0;$('wipe').onclick=()=>{const b=$('wipe');if(!wipeT){b.textContent='Bấm lần nữa để xóa';wipeT=setTimeout(()=>{wipeT=0;b.textContent='Về mặc định'},4000);return}saveOff=true;try{localStorage.removeItem(STORE)}catch{}location.reload()};
+const grab=(skip)=>{const o={};document.querySelectorAll('main input[id],main select[id]').forEach(e=>{if(e.type!='file'&&!skip.test(e.id))o[e.id]=e.type=='checkbox'?e.checked:e.value});return o};
+const put=o=>{for(const id in o){const e=$(id);if(!e||!/^(INPUT|SELECT)$/.test(e.tagName))continue;if(e.type=='checkbox')e.checked=!!o[id];else if(e.tagName!='SELECT'||[...e.options].some(x=>x.value==o[id]))e.value=o[id]}};
+document.querySelector('main').addEventListener('change',()=>persist());$('steps').addEventListener('click',()=>persist());
+build();{const s=stored();let ok=false;if(s)try{if(!FWS.some(f=>f[0]==s.all)||!(s.n>=3&&s.n<=s.all.length))throw 0;saved=JSON.stringify({...s,t:undefined});extra=s.extra||{};rtcp=s.all.length==5;setAxes(s.all,s.n,false);put(s.form);AX.forEach((a,i)=>$('mm'+i).disabled=$('drive'+i).value!='mm');dirty=!!s.dirty;refresh();ok=true;
+  say(`Đã mở lại cấu hình lưu lúc ${new Date(s.t).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}.`+(dirty?' Có giá trị bạn đã sửa mà chưa ghi vào board.':''))}catch{extra={};dirty=false}if(!ok){if(ALL!='XYZ'){rtcp=false;setAxes('XYZ',3,false)}fillForm({})}}
 const TOC=[...document.querySelectorAll('.toc a')],tocMark=()=>{let on=TOC[0];for(const a of TOC){const s=document.querySelector(a.getAttribute('href'));if(s&&!s.hidden&&s.getBoundingClientRect().top<140)on=a}if(scrollY&&innerHeight+scrollY>=document.documentElement.scrollHeight-4)on=TOC.at(-1);TOC.forEach(a=>a.classList.toggle('on',a==on))};
 addEventListener('scroll',tocMark,{passive:true});addEventListener('resize',tocMark);tocMark();
 if(HOST){HOST.busy=()=>busy||!!pending;HOST.closed=()=>closePort();HOST.resume=()=>{if(busy)return;if(port){buf='';run(()=>readBoard(!dirty))}else $('connect').onclick()};HOST.ready()}
