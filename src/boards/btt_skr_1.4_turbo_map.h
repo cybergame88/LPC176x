@@ -154,12 +154,19 @@ void board_init (void);
 #define SPINDLE_ENABLE_PIN      AUXOUTPUT5_PIN
 #endif
 #if DRIVER_SPINDLE_ENABLE & SPINDLE_PWM
+// The PWM signal is mirrored on the Neopixel connector (P1.24, buffered to 5V) for spindle
+// controllers that requires a logic level signal.
+// NOTE: both outputs are always active, only connect/power one spindle at a time!
 #ifdef SPINDLE_PWM_PIN_2_4
 #define SPINDLE_PWM_CHANNEL             PWM1_CH5    // MOSFET3 (P2.4)
+#define SPINDLE_PWM_USE_PRIMARY_PIN     true        // Neopixel (P1.24), same channel as P2.4
 #else
 #define SPINDLE_PWM_CHANNEL             PWM1_CH6    // BED MOSFET (P2.5)
-#endif
 #define SPINDLE_PWM_USE_PRIMARY_PIN     false
+#define SPINDLE_PWM_MIRROR_CHANNEL      PWM1_CH5    // Neopixel (P1.24), uses primary pin
+#endif
+#define SPINDLE_PWM_MIRROR_PORT         port(1)
+#define SPINDLE_PWM_MIRROR_PIN          24
 #define SPINDLE_PWM_USE_SECONDARY_PIN   true
 #define SPINDLE_PWM_PORT        AUXOUTPUT3_PORT
 #define SPINDLE_PWM_PIN         AUXOUTPUT3_PIN

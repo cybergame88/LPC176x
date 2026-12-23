@@ -1079,13 +1079,34 @@ static void spindleSetState (spindle_ptrs_t *spindle, spindle_state_t state, flo
 
 #if DRIVER_SPINDLE_ENABLE & SPINDLE_PWM
 
+// Set PWM pulse width, for both channels if the output is mirrored
+inline static void spindle_pwm_set_width (uint32_t width)
+{
+#ifdef SPINDLE_PWM_MIRROR_CHANNEL
+    *SPINDLE_PWM_MIRROR_CHANNEL.MRn = width;
+#endif
+    pwm_set_width(&SPINDLE_PWM_CHANNEL, width);
+#ifdef SPINDLE_PWM_MIRROR_CHANNEL
+    // pwm_set_width() only latches its own channel, latch both
+    LPC_PWM1->LER = SPINDLE_PWM_CHANNEL.LER_Enable_Mask|SPINDLE_PWM_MIRROR_CHANNEL.LER_Enable_Mask;
+#endif
+}
+
+inline static void spindle_pwm_enable (void)
+{
+    pwm_enable(&SPINDLE_PWM_CHANNEL);
+#ifdef SPINDLE_PWM_MIRROR_CHANNEL
+    pwm_enable(&SPINDLE_PWM_MIRROR_CHANNEL);
+#endif
+}
+
 static void pwm_off (spindle_ptrs_t *spindle)
 {
     if(spindle->context.pwm->flags.always_on) {
-        pwm_set_width(&SPINDLE_PWM_CHANNEL, spindle->context.pwm->off_value);
-        pwm_enable(&SPINDLE_PWM_CHANNEL);
+        spindle_pwm_set_width(spindle->context.pwm->off_value);
+        spindle_pwm_enable();
     } else {
-        pwm_set_width(&SPINDLE_PWM_CHANNEL, 0);
+        spindle_pwm_set_width(0);
 //          pwm_disable(&SPINDLE_PWM_CHANNEL); // Set PWM output low
     }
 }
@@ -1098,8 +1119,8 @@ static void spindleSetSpeed (spindle_ptrs_t *spindle, uint_fast16_t pwm_value)
         if(spindle->context.pwm->flags.rpm_controlled) {
             spindle_off(spindle);
             if(spindle->context.pwm->flags.laser_off_overdrive) {
-                pwm_set_width(&SPINDLE_PWM_CHANNEL, spindle->context.pwm->pwm_overdrive);
-                pwm_enable(&SPINDLE_PWM_CHANNEL);
+                spindle_pwm_set_width(spindle->context.pwm->pwm_overdrive);
+                spindle_pwm_enable();
             }
         } else
             pwm_off(spindle);
@@ -1109,8 +1130,8 @@ static void spindleSetSpeed (spindle_ptrs_t *spindle, uint_fast16_t pwm_value)
         if(!spindle->context.pwm->flags.enable_out && spindle->context.pwm->flags.rpm_controlled)
             spindle_on(spindle);
 
-        pwm_set_width(&SPINDLE_PWM_CHANNEL, pwm_value);
-        pwm_enable(&SPINDLE_PWM_CHANNEL);
+        spindle_pwm_set_width(pwm_value);
+        spindle_pwm_enable();
     }
 }
 
@@ -1145,6 +1166,9 @@ bool spindleConfig (spindle_ptrs_t *spindle)
 
     if(spindle_precompute_pwm_values(spindle, &spindle_pwm, &settings.pwm_spindle, SystemCoreClock / Chip_Clock_GetPCLKDiv(SYSCTL_PCLK_PWM1))) {
         pwm_init(&SPINDLE_PWM_CHANNEL, SPINDLE_PWM_USE_PRIMARY_PIN, SPINDLE_PWM_USE_SECONDARY_PIN, spindle_pwm.period, 0);
+#ifdef SPINDLE_PWM_MIRROR_CHANNEL
+        pwm_init(&SPINDLE_PWM_MIRROR_CHANNEL, true, false, spindle_pwm.period, 0);
+#endif
         spindle->set_state = spindleSetStateVariable;
     } else {
         if(spindle->context.pwm->flags.enable_out)
@@ -1710,6 +1734,13 @@ bool driver_init (void) {
 
     Chip_GPIO_Init(LPC_GPIO);
     Chip_IOCON_Init(LPC_IOCON);
+
+#ifdef SPINDLE_PWM_MIRROR_PIN
+    // Drive mirrored spindle PWM output low until PWM is configured
+    SPINDLE_PWM_MIRROR_PORT->CLR = 1 << SPINDLE_PWM_MIRROR_PIN;
+    Chip_IOCON_PinMux((LPC_IOCON_T *)LPC_IOCON_BASE, gpio_to_pn(SPINDLE_PWM_MIRROR_PORT), SPINDLE_PWM_MIRROR_PIN, IOCON_MODE_INACT, IOCON_FUNC0);
+    SPINDLE_PWM_MIRROR_PORT->DIR |= 1 << SPINDLE_PWM_MIRROR_PIN;
+#endif
 
     // Enable and set SysTick IRQ to lowest priority
     SysTick->LOAD = (SystemCoreClock / 1000) - 1;
