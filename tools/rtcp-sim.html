@@ -35,7 +35,7 @@ input,select{background:var(--well);border:1px solid var(--line);border-radius:8
 #big{font-size:34px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.01em}#big small{font-size:15px;font-weight:400;color:var(--mut);letter-spacing:0}.cap{font-size:13px;color:var(--mut);margin:0}
 .xyz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}.xyz span{font-variant-numeric:tabular-nums}.xyz b{color:var(--mut);font-weight:600;margin-right:5px}
 .mini{display:block;width:100%;height:176px;border-radius:8px;background:var(--well)}.mini.hit{cursor:crosshair}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two span,.f>span{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
-.tabs{display:flex;gap:4px;margin:20px 0 0;overflow-x:auto}.tabs button{border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;background:none;padding:9px 18px;color:var(--mut)}.tabs button[aria-selected=true]{background:var(--card);border-color:var(--line);color:var(--tx);font-weight:600;position:relative;top:1px}
+.tabs{display:flex;gap:4px;margin:20px 0 0;overflow-x:auto;overflow-y:hidden}.tabs button{border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;background:none;padding:9px 18px;color:var(--mut)}.tabs button[aria-selected=true]{background:var(--card);border-color:var(--line);color:var(--tx);font-weight:600;position:relative;top:1px}
 .panel{padding:20px;border-top-left-radius:0}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
 .key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;margin-bottom:6px}.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:-1px}
 .res{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;margin-top:20px}.res aside .f{display:block;margin-bottom:10px}
@@ -54,7 +54,7 @@ input,select{background:var(--well);border:1px solid var(--line);border-radius:8
 <body>
 <header><div class="bar">
   <a class="logo" href="index.html" title="Trang chính"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="15" cy="20" rx="12" ry="5.5" fill="none" stroke="var(--sim)" stroke-width="2.5"/><path d="M12 2h6v8l-3 8-3-8z" fill="var(--ink)"/><circle cx="15" cy="20" r="2.4" fill="var(--real)"/></svg><span>grblHAL <small>SKR 1.4 Turbo</small></span></a>
-  <nav class="nav" aria-label="Các công cụ"><a href="skr14-config.html">Cấu hình board</a><a href="rtcp-sim.html" aria-current="page">Mô phỏng RTCP</a></nav>
+  <nav class="nav" aria-label="Các công cụ"><a href="index.html#cau-hinh">Cấu hình board</a><a href="index.html#mo-phong" aria-current="page">Mô phỏng RTCP</a></nav>
   <h1 class="sr">Mô phỏng RTCP và so sánh với máy thật</h1>
   <div class="pick"><select id="prog" aria-label="Chương trình"></select><button id="openNc">Mở G-code</button><input type="file" id="ncFile" accept=".nc,.gcode,.tap,.txt,.ngc" hidden></div>
   <span id="state">Chưa kết nối</span><button id="connect" class="pri">Kết nối board</button>
@@ -305,7 +305,18 @@ $('clear').onclick=()=>{meas=pr.stops.map(()=>[null,null,null]);fitted=null;[0,1
 function save(n,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 $('saveSet').onclick=()=>save('rtcp-tam-xoay.txt',newSet().join('\n')+'\n');
 $('csv').onclick=()=>save('rtcp-so-sanh.csv','\ufeffdiem,A,'+cfg.kind+',motorX,motorY,motorZ,doX,doY,doZ,conlai\n'+pr.stops.map((s,k)=>[k+1,...s.v.slice(3),...s.m.slice(0,3).map(F3),...meas[k].map(x=>x??''),residual(k)===null?'':F3(residual(k))].join(',')).join('\n')+'\n');
-/* ---- Kết nối ---- */
+/* Khi mở trong trang chính (index.html), trang chính giữ cổng COM, nên chuyển công cụ không mất kết nối. */
+const HOST=parent===self?null:(()=>{let n=0,ctl=null;const w={},H={live:false,paused:false,keep:false},post=(op,x={})=>parent.postMessage({grbl:1,op,...x},'*'),ask=(op,x)=>new Promise((res,rej)=>{w[++n]=[res,rej];post(op,{id:n,...x})});
+const P={open:async()=>{await ask('open');P.readable=new ReadableStream({start(c){ctl=c}});P.writable=new WritableStream({write:u=>ask('write',{data:u})})},setSignals:async()=>{},close:async()=>{ctl=null;post(H.keep?'detach':'close')}};
+H.serial={requestPort:async()=>{H.keep=(await ask('pick')).open;return P}};
+addEventListener('message',e=>{const m=e.data;if(e.source!==parent||!m||m.grbl!==1)return;if(m.op=='reply'){const q=w[m.id];delete w[m.id];q&&(m.err?q[1](new Error(m.err)):q[0](m))}
+  else if(m.op=='hello'){H.live=true;H.has=m.serial}else if(m.op=='data')try{ctl?.enqueue(m.data)}catch{}
+  else if(m.op=='lost'){const c=ctl;ctl=null;try{c?.close()}catch{}}else if(m.op=='closed'){if(ctl)H.closed()}
+  else if(m.op=='leave'){const ok=!H.busy();if(ok)H.paused=true;else say('Máy đang bận. Hãy chờ xong hoặc bấm dừng rồi mới chuyển trang.','err');post('left',{ok})}
+  else if(m.op=='active'){H.paused=false;H.resume()}});
+document.addEventListener('click',e=>{const a=H.live&&e.target.closest('a[href]'),h=a&&a.getAttribute('href');if(!h||h[0]=='#')return;const t=/^index\.html(?:#(.*))?$/.exec(h);if(t){e.preventDefault();post('nav',{to:t[1]||''})}else a.target='_blank'});
+H.ready=()=>post('ready');return H})();
+const SERIAL=()=>HOST&&HOST.live?(HOST.has?HOST.serial:null):navigator.serial;
 let port=null,reader=null,writer=null,pending=null,buf='',timer=null,lastState='',busy=false,running=false,stopK=-1,atM0=false,waitHold=false,live0=null;
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),raw=b=>writer?.write(new Uint8Array(b)).catch(()=>{}),send=t=>writer.write(new TextEncoder().encode(t));
 function say(t,c=''){$('msg').innerHTML='';if(t){const x=document.createElement('div');x.className='note '+c;x.textContent=t;$('msg').append(x)}}
@@ -321,11 +332,11 @@ async function loop(p){const d=new TextDecoder();try{reader=p.readable.getReader
 async function close(user=true){const p=port;if(!p)return;port=null;clearInterval(timer);if(pending){clearTimeout(pending.t);pending.rej(new Error('Mất kết nối'));pending=null}try{await reader.cancel()}catch{}try{writer.releaseLock()}catch{}try{await p.close()}catch{}live=null;boardWco=null;$('state').textContent='Chưa kết nối';if(!user)say('Đã mất kết nối với board.','err');buttons();nums();draw()}
 function buttons(){const h=running&&/^Hold/.test(lastState);$('connect').textContent=port?'Ngắt kết nối':'Kết nối board';$('connect').disabled=busy||running;$('run').disabled=!port||busy||running||!$('safe').checked;$('resume').disabled=!h;$('hold').disabled=!running||h;$('abort').disabled=!port;$('runbar').hidden=!port;$('state').classList.toggle('on',!!port);$('connect').classList.toggle('pri',!port);$('runWhy').textContent=!port?'Hãy kết nối board trước.':!$('safe').checked?'Đánh dấu ô xác nhận để bật nút này.':'';if(!running)$('runInfo').textContent=port?'Máy chưa chạy chương trình':'';for(const i of['play','prev','next','time','prog','openNc','openSet','clear','noRtcp'])$(i).disabled=running;$('cfg').querySelectorAll('input,select').forEach(e=>e.disabled=running&&e.id!='c_up')}
 async function offsets(){const o=(await command('$#')).join('\n'),n=r=>r?r[1].split(',').map(Number):null,g=n(/\[G54:([-\d.,]+)/.exec(o)),t=n(/\[TLO:([-\d.,]+)/.exec(o)),g92=n(/\[G92:([-\d.,]+)/.exec(o));if(g&&g.length>=5)boardWco=g.slice(0,5).map((x,i)=>x+(g92?.[i]||0));if(t)$('c_l').value=(t.length>=3?t[2]:t[0])||0}
-$('connect').onclick=async()=>{if(port)return close();busy=true;buttons();try{if(!navigator.serial)throw new Error('Trình duyệt này không hỗ trợ cổng COM. Dùng Chrome hoặc Edge trên máy tính');let p;try{p=await navigator.serial.requestPort({filters:[{usbVendorId:0x1fc9,usbProductId:0x0083}]})}catch{throw new Error('Chưa chọn cổng')}
+$('connect').onclick=async()=>{if(port)return close();busy=true;buttons();try{if(!SERIAL())throw new Error('Trình duyệt này không hỗ trợ cổng COM. Dùng Chrome hoặc Edge trên máy tính');let p;try{p=await SERIAL().requestPort({filters:[{usbVendorId:0x1fc9,usbProductId:0x0083}]})}catch{throw new Error('Chưa chọn cổng')}
   try{await p.open({baudRate:115200})}catch{throw new Error('Không mở được cổng. Hãy đóng trang cấu hình, ioSender, UGS hoặc phần mềm khác đang dùng cổng này')}
   port=p;writer=p.writable.getWriter();buf='';loop(p);try{await p.setSignals({dataTerminalReady:true})}catch{}await wait(700);
   try{const info=(await command('$I')).join('\n'),k=/PLUGIN:RTCP A([BC])/.exec(info);if(!k)throw new Error('Firmware trên board không có RTCP. Cần nạp bản 5 trục có RTCP');const s=parseSettings((await command('$$')).join('\n'));await offsets();useSettings(s,k[1])}catch(e){await close();throw e}
-  timer=setInterval(()=>{if(port&&(!pending||running))send('?').catch(()=>{})},200)}catch(e){say(e.message+'.','err')}finally{busy=false;buttons();nums();draw()}};
+  if(HOST)HOST.keep=false;timer=setInterval(()=>{if(port&&(!pending||running)&&!HOST?.paused)send('?').catch(()=>{})},200)}catch(e){say(e.message+'.','err')}finally{busy=false;buttons();nums();draw()}};
 $('safe').onchange=buttons;
 $('run').onclick=async()=>{busy=true;buttons();try{
   if(!/^Idle/.test(lastState))throw new Error('Máy phải ở trạng thái Idle');await offsets();lastState='';for(let i=0;i<20&&!lastState;i++)await wait(100);if(!live0)throw new Error('Board không báo MPos');
@@ -347,6 +358,8 @@ TB.forEach((t,i)=>{$('t_'+t).onclick=()=>tab(t);$('t_'+t).onkeydown=e=>{const d=
 $('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();gl=null;draw()});$('gl').addEventListener('webglcontextrestored',()=>{initGL();draw()});initGL();tab('res');
 new ResizeObserver(draw).observe($('view'));matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
 listTests();loadTest(0);buttons();
+async function resync(){busy=true;buttons();try{const s=parseSettings((await command('$$')).join('\n'));await offsets();if([640,641,642,643,645,646,647].some(i=>+s[i]!==+boardSet[i]))useSettings(s);else{boardSet=s;replan(true)}}catch(e){say(e.message+'.','err')}finally{busy=false;buttons();nums();draw()}}
+if(HOST){HOST.busy=()=>busy||running||!!pending;HOST.closed=()=>close();HOST.resume=()=>{if(busy||running)return;if(port){buf='';resync()}else $('connect').onclick()};HOST.ready()}
 </script>
 </body>
 </html>

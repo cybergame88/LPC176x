@@ -334,7 +334,7 @@ Làm theo thứ tự, chưa gắn dao và giữ tay gần nút tắt nguồn.
 
 1. Chỉ cấp nguồn DCIN: đèn D5 sáng, không có mùi hoặc linh kiện nóng bất thường.
 2. Kết nối phần mềm qua cổng COM của board, gửi `$I`, thấy `BOARD:BTT SKR V1.4 Turbo`.
-3. Đặt `$14`, `$6`, `$5` theo mục 5, reset rồi gửi `$X`. Có thể nhập các cài đặt `$` bằng công cụ [skr14-config.html](../tools/skr14-config.html) (mở bằng Chrome hoặc Edge).
+3. Đặt `$14`, `$6`, `$5` theo mục 5, reset rồi gửi `$X`. Có thể nhập các cài đặt `$` bằng công cụ [skr14-config.html](../tools/index.html#cau-hinh) (mở bằng Chrome hoặc Edge).
 4. Gửi `?` và nhấn thử từng công tắc. Chữ tương ứng trong `Pn:` phải xuất hiện khi nhấn và mất khi thả:
 
 | Chữ | Tín hiệu |
@@ -363,7 +363,7 @@ Làm theo thứ tự, chưa gắn dao và giữ tay gần nút tắt nguồn.
 
 Chép file cần dùng vào thẻ nhớ và **đổi tên thành `firmware.bin`**. Các file này đã build sẵn cho board SKR 1.4 với driver TMC2209.
 
-> Đổi số trục thì toàn bộ cài đặt `$` trở về mặc định. Dùng công cụ [skr14-config.html](../tools/skr14-config.html) để sao lưu trước và ghi lại sau khi nạp. Đổi giữa A–B và A–C thì cài đặt cũ có thể còn nguyên, nhưng phải nhập lại `$640`–`$647`.
+> Đổi số trục thì toàn bộ cài đặt `$` trở về mặc định. Dùng công cụ [skr14-config.html](../tools/index.html#cau-hinh) để sao lưu trước và ghi lại sau khi nạp. Đổi giữa A–B và A–C thì cài đặt cũ có thể còn nguyên, nhưng phải nhập lại `$640`–`$647`.
 
 Tự build: trong MCUXpresso, mở Properties → C/C++ Build → Settings → Preprocessor và thêm các symbol sau (không đặt được trong `my_machine.h`):
 
@@ -422,7 +422,7 @@ RTCP cũng tự tắt khi reset, khi homing, hoặc khi đổi `$640`–`$647`. 
 | `$644` | Góc tối đa của mỗi đoạn nhỏ, mặc định 0.5° |
 | `$645` | Đảo chiều góc: A = 1, B/C = 2 |
 
-Máy mới lắp phải căn chỉnh cơ khí trước khi đo. Mục 6 của công cụ [skr14-config.html](../tools/skr14-config.html) hướng dẫn từng bước và tự tính các giá trị dưới đây.
+Máy mới lắp phải căn chỉnh cơ khí trước khi đo. Mục 6 của công cụ [skr14-config.html](../tools/index.html#cau-hinh) hướng dẫn từng bước và tự tính các giá trị dưới đây.
 
 **Đo tâm trục A:** chọn một điểm nhỏ, cố định trên bàn. Chạm mũi dao chuẩn vào điểm đó khi A ở góc 0, ghi `Y0`, `Z0`. Xoay A thêm đúng +90°, chạm lại điểm đó, ghi `Y1`, `Z1`:
 
@@ -444,7 +444,7 @@ Nếu máy chỉ xoay được −90°: `$640 = (Y0 + Y1 - Z0 + Z1) / 2` và `$6
 
 1. Homing, đưa A và B/C về góc 0, dời mũi dao đến cách một điểm nhọn trên bàn khoảng 5 mm.
 2. `M851`, rồi `G1 G94 A5 F100` (góc tính theo gốc phôi đang dùng), sau đó thử với B/C.
-3. Khoảng cách từ mũi dao đến điểm nhọn phải gần như không đổi. Nếu lệch tăng dần theo góc, kiểm tra chiều quay và tâm xoay. Đạt rồi mới tăng góc, và chạy ba bài test trong [gcode/rtcp](../gcode/rtcp/HUONG_DAN.md). [Công cụ mô phỏng](../tools/rtcp-sim.html) cho xem trước chuyển động và so sánh với máy thật.
+3. Khoảng cách từ mũi dao đến điểm nhọn phải gần như không đổi. Nếu lệch tăng dần theo góc, kiểm tra chiều quay và tâm xoay. Đạt rồi mới tăng góc, và chạy ba bài test trong [gcode/rtcp](../gcode/rtcp/HUONG_DAN.md). [Công cụ mô phỏng](../tools/index.html#mo-phong) cho xem trước chuyển động và so sánh với máy thật.
 
 **Khi chạy chương trình:**
 

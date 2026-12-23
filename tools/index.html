@@ -20,24 +20,27 @@ main{max-width:1080px;margin:0 auto;padding:36px 20px 56px}p{margin:0;color:var(
 .tool svg{display:block;width:100%;height:auto;background:var(--sky)}.tool div{padding:18px 20px 20px;display:flex;flex-direction:column;flex:1}.tool ul{margin:12px 0 18px;padding-left:18px;color:var(--tx)}.tool li{margin:3px 0}
 .go{margin-top:auto;align-self:flex-start;background:var(--ink);color:var(--inkTx);border-radius:8px;padding:8px 16px;font-weight:600}.tool:hover .go{opacity:.88}
 .more{display:grid;grid-template-columns:1fr 1fr;gap:18px 40px}.more ul{list-style:none;margin:0;padding:0}.more li{border-top:1px solid var(--line);padding:9px 0}.more li span{display:block;color:var(--mut);font-size:13px}.more p{font-size:13px;margin-top:8px}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20;background:var(--bg)}iframe.off{visibility:hidden}body.tool{overflow:hidden}
+#state{margin-left:auto;display:inline-flex;align-items:center;gap:7px}#state::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}[hidden]{display:none!important}
 code{font-family:Consolas,monospace}
 @media(max-width:720px){main{padding:22px 12px 40px}.tools,.more{grid-template-columns:minmax(0,1fr)}.bar{padding:10px}}
 </style>
 </head>
 <body>
 <header><div class="bar">
-  <a class="logo" href="index.html" title="Trang chính"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="15" cy="20" rx="12" ry="5.5" fill="none" stroke="var(--sim)" stroke-width="2.5"/><path d="M12 2h6v8l-3 8-3-8z" fill="var(--ink)"/><circle cx="15" cy="20" r="2.4" fill="var(--real)"/></svg><span>grblHAL <small>SKR 1.4 Turbo</small></span></a>
-  <nav class="nav" aria-label="Các công cụ"><a href="skr14-config.html">Cấu hình board</a><a href="rtcp-sim.html">Mô phỏng RTCP</a></nav>
+  <a class="logo" href="#" title="Trang chính"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="15" cy="20" rx="12" ry="5.5" fill="none" stroke="var(--sim)" stroke-width="2.5"/><path d="M12 2h6v8l-3 8-3-8z" fill="var(--ink)"/><circle cx="15" cy="20" r="2.4" fill="var(--real)"/></svg><span>grblHAL <small>SKR 1.4 Turbo</small></span></a>
+  <nav class="nav" aria-label="Các công cụ"><a href="#cau-hinh">Cấu hình board</a><a href="#mo-phong">Mô phỏng RTCP</a></nav>
+  <span id="state" hidden>Board đang kết nối</span>
 </div></header>
 <main>
 <h1>Công cụ cho máy CNC dùng SKR 1.4 Turbo</h1>
-<p>Mở bằng Chrome hoặc Edge trên máy tính để kết nối được với board qua USB. Mỗi lúc chỉ một trang dùng được cổng COM, nên hãy ngắt kết nối ở trang này trước khi kết nối ở trang kia.</p>
+<p>Mở bằng Chrome hoặc Edge trên máy tính để kết nối được với board qua USB. Hai công cụ dùng chung một kết nối: kết nối một lần rồi chuyển qua lại thoải mái, miễn là không đóng hoặc tải lại trang này.</p>
 <div class="tools">
-<a class="card tool" href="skr14-config.html">
+<a class="card tool" href="#cau-hinh">
   <svg viewBox="0 0 520 210" aria-hidden="true"><g fill="none" stroke-width="3" stroke-linejoin="round"><path d="M205 62V36H96M235 62V24H96" stroke="#d99a1c"/><path d="M160 105H96M160 125H70V160H96" stroke="#e0524a"/><path d="M360 95H424M360 115H400V150H424" stroke="var(--sim)"/><path d="M290 160V188H424" stroke="#3fa567"/></g><rect x="160" y="55" width="200" height="112" rx="8" fill="#173d31"/><g fill="#0f2c23" stroke="#7fb39f"><rect x="175" y="66" width="34" height="24" rx="3"/><rect x="217" y="66" width="34" height="24" rx="3"/><rect x="259" y="66" width="34" height="24" rx="3"/><rect x="301" y="66" width="34" height="24" rx="3"/></g><rect x="236" y="104" width="42" height="42" rx="3" fill="#0b1512"/><g fill="var(--card)" stroke="var(--dark)" stroke-width="1.5"><rect x="36" y="16" width="60" height="30" rx="6"/><rect x="36" y="92" width="60" height="30" rx="6"/><rect x="36" y="146" width="60" height="30" rx="6"/><rect x="424" y="80" width="60" height="30" rx="6"/><rect x="424" y="136" width="60" height="26" rx="6"/><rect x="424" y="174" width="60" height="26" rx="6"/></g></svg>
   <div><h2>Cấu hình board</h2><p>Dùng trước, khi đấu dây và cài đặt máy.</p><ul><li>Sơ đồ đấu dây theo máy 3, 4 hoặc 5 trục</li><li>Tính bước/mm, cài spindle, homing và tâm xoay</li><li>Ghi cài đặt vào board, sao lưu ra file</li><li>Hướng dẫn căn chỉnh cơ khí từng bước</li></ul><span class="go">Mở trang cấu hình</span></div>
 </a>
-<a class="card tool" href="rtcp-sim.html">
+<a class="card tool" href="#mo-phong">
   <svg viewBox="0 0 520 210" aria-hidden="true"><path d="M20 196H500" stroke="var(--floor)" stroke-width="2"/><path d="M196 14h22v176h-22z" fill="#444b53"/><path d="M202 118h10v72h-10z" fill="var(--metal)"/><path d="M130 20h118v112H130z" fill="#444b53"/><circle cx="189" cy="76" r="47" fill="var(--dark)" stroke="var(--metal)" stroke-width="2"/><path d="M248 118h186v66H248z" fill="#444b53"/><path d="M256 184h18v12h-18zM408 184h18v12h-18z" fill="var(--dark)"/><path d="M262 108h156v10H262z" fill="var(--metal)"/><circle cx="372" cy="158" r="8" fill="var(--metal)"/><circle cx="398" cy="158" r="8" fill="var(--metal)"/><path d="M296 46h14v62h-14zM310 50h96v52h-96z" fill="#444b53"/><path d="M314 50h6v52h-6zM396 50h6v52h-6z" fill="var(--dark)"/><path d="M296 66l-26 5v10l26 5z" fill="var(--metal)"/><path d="M258 70h12v12h-12z" fill="#444b53"/><path d="M236 74h22v4h-22z" fill="var(--dark)"/><g transform="rotate(62 189 76)"><path d="M118 90h104l32 14v26l-32 6H118z" fill="#363c43" stroke="var(--dark)"/><path d="M78 92h36v42H78z" fill="#363c43" stroke="var(--dark)"/><path d="M150 80h84v10h-84z" fill="var(--real)" opacity=".6"/><path d="M142 80h84v10h-84z" fill="var(--sim)"/></g><circle cx="236" cy="76" r="5" fill="var(--sim)" stroke="#fff" stroke-width="2"/><circle cx="233" cy="88" r="5" fill="var(--real)" stroke="#fff" stroke-width="2"/></svg>
   <div><h2>Mô phỏng RTCP</h2><p>Dùng sau khi đã căn chỉnh, cho máy 5 trục A–B hoặc A–C.</p><ul><li>Xem trước chuyển động của bàn xoay và dao</li><li>Chạy bài test trên máy, dừng ở từng điểm để đo</li><li>So sánh máy thật với mô phỏng ngay trên hình 3D</li><li>Tính lại tâm xoay từ số đo</li></ul><span class="go">Mở trang mô phỏng</span></div>
 </a>
@@ -54,5 +57,29 @@ code{font-family:Consolas,monospace}
 <li><a href="../gcode/rtcp/HUONG_DAN.md">Hướng dẫn test RTCP</a><span>Cách gá, cách đo và mức đạt</span></li></ul></div>
 </div>
 </main>
+<script>
+'use strict';
+// Trang này giữ cổng COM. Hai công cụ chạy trong iframe và gửi, nhận dữ liệu qua postMessage.
+const TOOL={'cau-hinh':{src:'skr14-config.html',title:'Cấu hình board'},'mo-phong':{src:'rtcp-sim.html',title:'Mô phỏng RTCP'}},HOME=document.title;
+let at='',moving=false,picked=null,port=null,reader=null,writer=null;
+const key=()=>{const k=decodeURIComponent(location.hash.slice(1));return Object.hasOwn(TOOL,k)?k:''},post=(t,op,x={})=>t?.ready&&t.el.contentWindow.postMessage({grbl:1,op,...x},'*'),all=(op)=>Object.values(TOOL).forEach(t=>post(t,op)),mark=()=>document.getElementById('state').hidden=!port;
+async function readLoop(p){try{reader=p.readable.getReader();for(;;){const{value,done}=await reader.read();if(done)break;post(TOOL[at],'data',{data:value})}}catch{}finally{try{reader.releaseLock()}catch{}if(port===p)shut('lost')}}
+async function shut(op){const p=port;if(!p)return;port=picked=null;mark();all(op);try{await reader.cancel()}catch{}try{writer.releaseLock()}catch{}try{await p.close()}catch{}}
+const DO={
+  async pick(){if(port)return{open:true};picked=await navigator.serial.requestPort({filters:[{usbVendorId:0x1fc9,usbProductId:0x0083}]});return{open:false}},
+  async open(){if(port)return{};const p=picked;await p.open({baudRate:115200});port=p;writer=p.writable.getWriter();readLoop(p);try{await p.setSignals({dataTerminalReady:true})}catch{}mark();return{}},
+  async write(m){if(!port)throw new Error('Mất kết nối');await writer.write(m.data);return{}}};
+addEventListener('message',async e=>{const m=e.data,t=Object.values(TOOL).find(t=>t.el&&t.el.contentWindow===e.source);if(!t||!m||m.grbl!==1)return;
+  if(m.op=='ready'){t.ready=true;post(t,'hello',{serial:!!navigator.serial});if(port&&t===TOOL[at]&&!moving)post(t,'active')}
+  else if(m.op=='nav')location.hash=m.to;else if(m.op=='left')t.left?.(m.ok);else if(m.op=='close')shut('closed');
+  else if(Object.hasOwn(DO,m.op)){if(t!==TOOL[at])return post(t,'reply',{id:m.id,err:'Trang đang ẩn'});let r;try{r=await DO[m.op](m)}catch(x){r={err:x.message||'Lỗi cổng COM'}}post(t,'reply',{id:m.id,...r})}});
+const leave=t=>new Promise(r=>{t.left=r;post(t,'leave');setTimeout(r,1500,true)});
+async function go(){const to=key();if(moving||to===at)return;moving=true;const f=TOOL[at];
+  if(port&&f?.ready&&!await leave(f)){location.replace('#'+at);moving=false;return}
+  at=to;const t=TOOL[at];if(t&&!t.el){t.el=document.createElement('iframe');t.el.src=t.src;t.el.title=t.title;t.el.allow='serial';document.body.append(t.el)}
+  for(const x of Object.values(TOOL))x.el?.classList.toggle('off',x!==t);document.body.classList.toggle('tool',!!t);document.title=t?t.title+' – grblHAL SKR 1.4':HOME;moving=false;
+  if(t){t.el.focus();if(port&&t.ready)post(t,'active')}if(key()!==at)go()}
+addEventListener('hashchange',go);navigator.serial?.addEventListener('disconnect',e=>{if(e.target===port)shut('lost')});go();
+</script>
 </body>
 </html>

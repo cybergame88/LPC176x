@@ -60,7 +60,7 @@ code,.mono{font-family:Consolas,monospace}
 <body>
 <header><div class="bar">
   <a class="logo" href="index.html" title="Trang chính"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="15" cy="20" rx="12" ry="5.5" fill="none" stroke="var(--sim)" stroke-width="2.5"/><path d="M12 2h6v8l-3 8-3-8z" fill="var(--ink)"/><circle cx="15" cy="20" r="2.4" fill="var(--real)"/></svg><span>grblHAL <small>SKR 1.4 Turbo</small></span></a>
-  <nav class="nav" aria-label="Các công cụ"><a href="skr14-config.html" aria-current="page">Cấu hình board</a><a href="rtcp-sim.html">Mô phỏng RTCP</a></nav>
+  <nav class="nav" aria-label="Các công cụ"><a href="index.html#cau-hinh" aria-current="page">Cấu hình board</a><a href="index.html#mo-phong">Mô phỏng RTCP</a></nav>
   <h1 class="sr">Cấu hình grblHAL – SKR 1.4</h1>
   <span id="state" class="side">Chưa kết nối</span>
   <button id="reload" disabled>Đọc lại từ board</button>
@@ -379,7 +379,18 @@ function save(name,text){const a=document.createElement('a');a.href=URL.createOb
 const stamp=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
 const toText=m=>orderIds(m).map(i=>`$${i}=${m[i]}`).join('\n')+'\n';
 
-/* ---- Kết nối ---- */
+/* Khi mở trong trang chính (index.html), trang chính giữ cổng COM, nên chuyển công cụ không mất kết nối. */
+const HOST=parent===self?null:(()=>{let n=0,ctl=null;const w={},H={live:false,paused:false,keep:false},post=(op,x={})=>parent.postMessage({grbl:1,op,...x},'*'),ask=(op,x)=>new Promise((res,rej)=>{w[++n]=[res,rej];post(op,{id:n,...x})});
+const P={open:async()=>{await ask('open');P.readable=new ReadableStream({start(c){ctl=c}});P.writable=new WritableStream({write:u=>ask('write',{data:u})})},setSignals:async()=>{},close:async()=>{ctl=null;post(H.keep?'detach':'close')}};
+H.serial={requestPort:async()=>{H.keep=(await ask('pick')).open;return P}};
+addEventListener('message',e=>{const m=e.data;if(e.source!==parent||!m||m.grbl!==1)return;if(m.op=='reply'){const q=w[m.id];delete w[m.id];q&&(m.err?q[1](new Error(m.err)):q[0](m))}
+  else if(m.op=='hello'){H.live=true;H.has=m.serial}else if(m.op=='data')try{ctl?.enqueue(m.data)}catch{}
+  else if(m.op=='lost'){const c=ctl;ctl=null;try{c?.close()}catch{}}else if(m.op=='closed'){if(ctl)H.closed()}
+  else if(m.op=='leave'){const ok=!H.busy();if(ok)H.paused=true;else say('Máy đang bận. Hãy chờ xong hoặc bấm dừng rồi mới chuyển trang.','err');post('left',{ok})}
+  else if(m.op=='active'){H.paused=false;H.resume()}});
+document.addEventListener('click',e=>{const a=H.live&&e.target.closest('a[href]'),h=a&&a.getAttribute('href');if(!h||h[0]=='#')return;const t=/^index\.html(?:#(.*))?$/.exec(h);if(t){e.preventDefault();post('nav',{to:t[1]||''})}else a.target='_blank'});
+H.ready=()=>post('ready');return H})();
+const SERIAL=()=>HOST&&HOST.live?(HOST.has?HOST.serial:null):navigator.serial;
 let pos=null,port=null,reader=null,writer=null,pending=null,buf='',timer=null,lastState='';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const send=t=>writer.write(new TextEncoder().encode(t));
@@ -395,8 +406,8 @@ async function readBoard(fill){cur=parseSettings((await command('$$')).join('\n'
   if(fill){extra={};dirty=false;fillForm(cur)}else refresh()}
 async function run(f){busy=true;refresh();try{await f()}catch(e){say(e.message+'.','err')}finally{busy=false;refresh()}}
 $('connect').onclick=()=>port?closePort():run(async()=>{
-  if(!navigator.serial)throw new Error('Trình duyệt này không hỗ trợ cổng COM. Hãy mở file bằng Chrome hoặc Edge trên máy tính');
-  let p;try{p=await navigator.serial.requestPort({filters:[{usbVendorId:0x1fc9,usbProductId:0x0083}]})}catch{throw new Error('Chưa chọn cổng. Nếu danh sách trống, kiểm tra cáp USB và nguồn board')}
+  if(!SERIAL())throw new Error('Trình duyệt này không hỗ trợ cổng COM. Hãy mở file bằng Chrome hoặc Edge trên máy tính');
+  let p;try{p=await SERIAL().requestPort({filters:[{usbVendorId:0x1fc9,usbProductId:0x0083}]})}catch{throw new Error('Chưa chọn cổng. Nếu danh sách trống, kiểm tra cáp USB và nguồn board')}
   try{await p.open({baudRate:115200})}catch{throw new Error('Không mở được cổng. Hãy đóng ioSender, UGS hoặc phần mềm khác đang dùng cổng này')}
   port=p;writer=p.writable.getWriter();buf='';readLoop(p);try{await p.setSignals({dataTerminalReady:true})}catch{}
   await wait(700);
@@ -404,7 +415,7 @@ $('connect').onclick=()=>port?closePort():run(async()=>{
     const a=(/\[AXS:\d+:([A-Z]+)\]/.exec(info)||[,'XYZ'])[1].slice(0,5),rt=/PLUGIN:RTCP/.test(info);
     if(a!=ALL||rt!=rtcp){const n=AX.length==ALL.length?a.length:Math.min(AX.length,a.length);rtcp=rt;setAxes(a,n)}
     await readBoard(!dirty)}catch(e){await closePort();throw e}
-  $('connect').textContent='Ngắt kết nối';timer=setInterval(()=>{if(port&&!pending&&!busy)send('?').catch(()=>{})},300);
+  $('connect').textContent='Ngắt kết nối';if(HOST)HOST.keep=false;timer=setInterval(()=>{if(port&&!pending&&!busy&&!HOST?.paused)send('?').catch(()=>{})},300);
   say(dirty?'Đã kết nối. Biểu mẫu vẫn giữ các giá trị bạn đã nhập. Bấm “Đọc lại từ board” nếu muốn lấy giá trị trên board.':'Đã kết nối và đọc cài đặt từ board.','ok')});
 $('reload').onclick=()=>run(async()=>{await readBoard(true);say('Đã đọc lại cài đặt từ board.','ok')});
 $('unlock').onclick=()=>run(async()=>{await command('$X');say('Đã mở khóa.','ok')});
@@ -475,7 +486,7 @@ function alignSteps(){const n=AX.length,T=ALL[4],AC=T=='C',face=AC?'A ở góc 0
       calc('centerA',inp('cy0','Y vị trí 1')+inp('cz0','Z vị trí 1')+inp('ca0','A vị trí 1 (độ)')+inp('cy1','Y vị trí 2')+inp('cz1','Z vị trí 2')+inp('ca1','A vị trí 2 (độ)'),capBtn('cy0:1,cz0:2,ca0:3','Lấy vị trí 1')+capBtn('cy1:1,cz1:2,ca1:3','Lấy vị trí 2'),'Điền vào mục RTCP')]);
     L.push(['centerT',`Tâm bàn xoay ${T}`,ol([`Làm sau khi đã có góc 0 và tâm trục A. Đưa A sao cho ${face}, mặt bàn hướng về phía dao.`,'Dùng đúng dao chuẩn ở bước trước, chạm một điểm nhỏ gần mép bàn, bấm “Lấy vị trí 1”.',`Xoay ${T} đúng 180°, chỉ xoay ${T}. Chạm lại điểm đó, bấm “Lấy vị trí 2”.`,'Bấm Tính, điền vào mục RTCP rồi ghi vào board ở mục 5.'])+`<p>Trục ${T} không cần cắt qua trục A: độ lệch giữa hai trục đã được tính trong bốn giá trị tâm xoay.</p>`+
       goal('đo lại bằng điểm khác, kết quả lệch dưới 0.03 mm.')+calc('centerT',inp('tx0','X vị trí 1')+inp('ty0','Y vị trí 1')+inp('tx1','X vị trí 2')+inp('ty1','Y vị trí 2'),capBtn('tx0:0,ty0:1','Lấy vị trí 1')+capBtn('tx1:0,ty1:1','Lấy vị trí 2'),'Điền vào mục RTCP')]);
-    L.push(['rtcp','Kiểm tra bằng RTCP',ol([`Ghi các giá trị vào board. Homing, đưa A và ${T} về góc 0, đưa mũi dao chuẩn đến cách một điểm nhọn trên bàn khoảng 5 mm.`,'Dùng phần mềm điều khiển máy gửi <code>M851</code>, rồi <code>G91 G1 G94 A5 F100</code>. Khoảng cách giữa hai mũi phải gần như không đổi.',`Đạt thì tăng góc dần, sau đó thử ${T} ở 90°, 180°, 270°, rồi cả hai trục cùng lúc. Gửi <code>G90</code> và <code>M850</code> khi xong.`,'Sau đó chạy lần lượt ba bài test G-code trong thư mục <a href="../gcode/rtcp/HUONG_DAN.md">gcode/rtcp</a>. Dễ nhất là dùng <a href="rtcp-sim.html">công cụ mô phỏng</a> để xem trước và so sánh với máy thật. File hướng dẫn ở đó có cách đo, mức đạt và cách tính lại tâm xoay.'])+
+    L.push(['rtcp','Kiểm tra bằng RTCP',ol([`Ghi các giá trị vào board. Homing, đưa A và ${T} về góc 0, đưa mũi dao chuẩn đến cách một điểm nhọn trên bàn khoảng 5 mm.`,'Dùng phần mềm điều khiển máy gửi <code>M851</code>, rồi <code>G91 G1 G94 A5 F100</code>. Khoảng cách giữa hai mũi phải gần như không đổi.',`Đạt thì tăng góc dần, sau đó thử ${T} ở 90°, 180°, 270°, rồi cả hai trục cùng lúc. Gửi <code>G90</code> và <code>M850</code> khi xong.`,'Sau đó chạy lần lượt ba bài test G-code trong thư mục <a href="../gcode/rtcp/HUONG_DAN.md">gcode/rtcp</a>. Dễ nhất là dùng <a href="index.html#mo-phong">công cụ mô phỏng</a> để xem trước và so sánh với máy thật. File hướng dẫn ở đó có cách đo, mức đạt và cách tính lại tâm xoay.'])+
       '<h3>Đọc kết quả</h3><div class="scroll"><table><tr><th>Hiện tượng</th><th>Xem lại</th></tr>'+[['Lệch lớn ngay từ góc nhỏ, dao đi ngược chiều bàn','Chiều quay: <code>$3</code> hoặc ô “ngược quy tắc bàn tay phải”'],['Lệch theo Y, Z, tăng dần khi xoay A','Tâm trục A, hoặc chiều dài dao'],[`Lệch vẽ thành vòng tròn khi xoay ${T}`,`Tâm bàn ${T}`],['Lệch theo X khi xoay A','Trục A chưa song song X'],[`Đúng khi A = 0 nhưng sai khi xoay cả hai`,`Góc 0 của A, hoặc trục ${T} chưa vuông góc trục A`],['Kết quả mỗi lần một khác','Độ rơ, ốc lỏng, mất bước']].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')+'</table></div>'+goal('lệch dưới 0.05 mm ở mọi góc dùng để gia công.')]);
   }
   L.push(['final','Kiểm tra cuối và chạy thử',ol(['Siết lại toàn bộ ốc, dùng keo khóa ren mức vừa cho ốc rung. Đánh dấu ốc bằng bút để dễ thấy khi bị xoay.','Chạy không tải khoảng 30 phút, rồi đo lại độ vuông góc và độ rơ.','Sao lưu cài đặt bằng nút ở mục 5.','Phay thử trên vật liệu mềm: một hình vuông và một hình tròn. Hai đường chéo hình vuông bằng nhau là X–Y vuông góc, đo kích thước để kiểm tra bước/mm.'].concat(n==5?['Phay thử một mặt ở A = 0, rồi phay mặt kề ở góc khác. Bậc giữa hai mặt cho biết sai số tâm xoay còn lại.']:[]))+'<p>Phải đo lại góc 0 và tâm xoay mỗi khi va chạm, tháo trục, hoặc dời công tắc homing.</p>']);
@@ -517,6 +528,7 @@ $('alSafe').addEventListener('change',()=>refresh());
 build();fillForm({});
 const TOC=[...document.querySelectorAll('.toc a')],tocMark=()=>{let on=TOC[0];for(const a of TOC){const s=document.querySelector(a.getAttribute('href'));if(s&&!s.hidden&&s.getBoundingClientRect().top<140)on=a}if(scrollY&&innerHeight+scrollY>=document.documentElement.scrollHeight-4)on=TOC.at(-1);TOC.forEach(a=>a.classList.toggle('on',a==on))};
 addEventListener('scroll',tocMark,{passive:true});addEventListener('resize',tocMark);tocMark();
+if(HOST){HOST.busy=()=>busy||!!pending;HOST.closed=()=>closePort();HOST.resume=()=>{if(busy)return;if(port){buf='';run(()=>readBoard(!dirty))}else $('connect').onclick()};HOST.ready()}
 </script>
 </body>
 </html>

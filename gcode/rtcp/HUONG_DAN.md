@@ -10,14 +10,14 @@ RTCP đúng khi **mũi dao luôn nằm tại cùng một điểm trên bàn**, d
 
 Chạy theo thứ tự. Bài trước đạt mới chạy bài sau.
 
-**Cách dễ nhất:** mở [công cụ mô phỏng](../../tools/rtcp-sim.html) bằng Chrome hoặc Edge. Trang này cho xem trước cả ba bài, gửi bài test xuống máy, vẽ máy thật đè lên mô phỏng theo số bạn đo, và tính lại tâm xoay. Các mục dưới đây dành cho khi bạn chạy bằng phần mềm khác.
+**Cách dễ nhất:** mở [công cụ mô phỏng](../../tools/index.html#mo-phong) bằng Chrome hoặc Edge. Trang này cho xem trước cả ba bài, gửi bài test xuống máy, vẽ máy thật đè lên mô phỏng theo số bạn đo, và tính lại tâm xoay. Các mục dưới đây dành cho khi bạn chạy bằng phần mềm khác.
 
 Trong bài test, **góc gốc** là lúc mặt bàn hướng về phía dao: `A90 B0` với máy A–B, `A0 C0` với máy A–C. Trục A chỉ xoay ±30° quanh góc gốc, bàn trên xoay từ 0 đến 270° (bài 2 đến 360°).
 
 ## Trước khi chạy
 
 - Tháo dao cắt, **tắt điện spindle**, để tay gần E-stop.
-- Đã căn chỉnh cơ khí và nhập `$640`–`$647`. Xem mục 6 của [công cụ cấu hình](../../tools/skr14-config.html).
+- Đã căn chỉnh cơ khí và nhập `$640`–`$647`. Xem mục 6 của [công cụ cấu hình](../../tools/index.html#cau-hinh).
 - Dây motor và dây công tắc của bàn xoay đủ dài để xoay tới 360°.
 - Bật giới hạn mềm (`$20=1`).
 - Nếu trục A hoặc B/C có góc 0 khác 0 (`$646`, `$647`), đưa trục về góc 0 rồi gửi `G10 L20 P1 A0 B0` (máy A–C: `A0 C0`) để góc trong G-code khớp với góc của bàn.
