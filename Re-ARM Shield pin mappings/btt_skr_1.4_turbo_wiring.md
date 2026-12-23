@@ -444,7 +444,7 @@ Nếu máy chỉ xoay được −90°: `$640 = (Y0 + Y1 - Z0 + Z1) / 2` và `$6
 
 1. Homing, đưa A và B/C về góc 0, dời mũi dao đến cách một điểm nhọn trên bàn khoảng 5 mm.
 2. `M851`, rồi `G1 G94 A5 F100` (góc tính theo gốc phôi đang dùng), sau đó thử với B/C.
-3. Khoảng cách từ mũi dao đến điểm nhọn phải gần như không đổi. Nếu lệch tăng dần theo góc, kiểm tra chiều quay và tâm xoay. Đạt rồi mới tăng góc.
+3. Khoảng cách từ mũi dao đến điểm nhọn phải gần như không đổi. Nếu lệch tăng dần theo góc, kiểm tra chiều quay và tâm xoay. Đạt rồi mới tăng góc, và chạy ba bài test trong [gcode/rtcp](../gcode/rtcp/HUONG_DAN.md). [Công cụ mô phỏng](../tools/rtcp-sim.html) cho xem trước chuyển động và so sánh với máy thật.
 
 **Khi chạy chương trình:**
 

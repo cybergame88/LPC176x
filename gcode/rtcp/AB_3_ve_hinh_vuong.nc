@@ -1,0 +1,99 @@
+(RTCP test 3: ve cac hinh vuong chong len nhau)
+(May XYZAB, firmware 5truc_AB_RTCP. Doc HUONG_DAN.md truoc khi chay)
+(Gan but vao spindle, giay dan phang len mat ban)
+(Goc G54: tam to giay, 0 tai mat giay, Y duong la ra xa mat ban)
+(Spindle phai tat)
+M5
+G21 G90 G94 G17 G54
+M851
+(MSG, RTCP da bat. Kiem tra A=90 va B=0 roi bam Cycle Start)
+M0
+G1 Y10 F300
+(Lan 1: A=90 B=0)
+G1 A90 B0 F300
+G1 X-10 Z10 F500
+G1 Y1 F300
+G1 Y0 F60
+G1 X10 Z10 F300
+G1 X10 Z-10 F300
+G1 X-10 Z-10 F300
+G1 X-10 Z10 F300
+G1 Y10 F300
+(MSG, Lan 1 A=90 B=0: Hinh mau)
+M0
+(Lan 2: A=90 B=180)
+G1 A90 B180 F300
+G1 X-10 Z10 F500
+G1 Y1 F300
+G1 Y0 F60
+G1 X10 Z10 F300
+G1 X10 Z-10 F300
+G1 X-10 Z-10 F300
+G1 X-10 Z10 F300
+G1 Y10 F300
+(MSG, Lan 2 A=90 B=180: lech o day la do tam B)
+M0
+(Lan 3: A=90 B=90)
+G1 A90 B90 F300
+G1 X-10 Z10 F500
+G1 Y1 F300
+G1 Y0 F60
+G1 X10 Z10 F300
+G1 X10 Z-10 F300
+G1 X-10 Z-10 F300
+G1 X-10 Z10 F300
+G1 Y10 F300
+(MSG, Lan 3 A=90 B=90: lech o day la do tam B)
+M0
+(Lan 4: A=105 B=0)
+G1 A105 B0 F300
+G1 X-10 Z10 F500
+G1 Y1 F300
+G1 Y0 F60
+G1 X10 Z10 F300
+G1 X10 Z-10 F300
+G1 X-10 Z-10 F300
+G1 X-10 Z10 F300
+G1 Y10 F300
+(MSG, Lan 4 A=105 B=0: lech o day la do tam A)
+M0
+(Lan 5: A=75 B=0)
+G1 A75 B0 F300
+G1 X-10 Z10 F500
+G1 Y1 F300
+G1 Y0 F60
+G1 X10 Z10 F300
+G1 X10 Z-10 F300
+G1 X-10 Z-10 F300
+G1 X-10 Z10 F300
+G1 Y10 F300
+(MSG, Lan 5 A=75 B=0: lech o day la do tam A)
+M0
+(Lan 6: A=105 B=135)
+G1 A105 B135 F300
+G1 X-10 Z10 F500
+G1 Y1 F300
+G1 Y0 F60
+G1 X10 Z10 F300
+G1 X10 Z-10 F300
+G1 X-10 Z-10 F300
+G1 X-10 Z10 F300
+G1 Y10 F300
+(MSG, Lan 6 A=105 B=135: ca hai truc)
+M0
+(Lan 7: vua ve vua xoay)
+G1 A90 B0 F300
+G1 X-10 Z10 F500
+G1 Y1 F300
+G1 Y0 F60
+G1 X10 Z10 A100 B45 F100
+G1 X10 Z-10 A90 B90 F100
+G1 X-10 Z-10 A80 B135 F100
+G1 X-10 Z10 A90 B180 F100
+G1 Y10 F300
+(MSG, Lan 7: vua ve vua xoay, net phai trung hinh mau)
+M0
+G1 A90 B0 F300
+M850
+(MSG, Xong. RTCP da tat)
+M30

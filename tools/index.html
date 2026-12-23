@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Công cụ grblHAL cho SKR 1.4 Turbo</title>
+<style>
+:root{color-scheme:light dark;--bg:#eceff2;--card:#fff;--well:#f5f7f9;--tx:#161b21;--mut:#5b6671;--line:#d9dfe4;--grid:#e4e8ec;--ink:#1c242d;--inkTx:#fff;--sim:#2a78d6;--real:#eb6834;--ok:#1b7a3d;--okBg:#e8f4ec;--warn:#7d4c00;--warnBg:#fdf1da;--err:#b3261e;--errBg:#fcebe9;--metal:#b9c2cb;--dark:#7b8793;--sky:#e6ebf0;--floor:#ccd4db;--sh:0 1px 2px #1b28351a,0 6px 20px #1b28350d}
+@media(prefers-color-scheme:dark){:root{--bg:#101418;--card:#1a1f25;--well:#13181d;--tx:#e8ecf0;--mut:#98a4b0;--line:#2e363f;--grid:#29313a;--ink:#e8ecf0;--inkTx:#14191e;--sim:#3987e5;--real:#d95926;--ok:#6fce8f;--okBg:#173023;--warn:#f0c070;--warnBg:#352a15;--err:#ff9b94;--errBg:#3b201e;--metal:#87929d;--dark:#59646f;--sky:#161c22;--floor:#303a44;--sh:none}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:6;background:var(--card);border-bottom:1px solid var(--line)}
+.bar{max-width:1480px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.logo{display:flex;align-items:center;gap:10px;color:var(--tx);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}.logo small{font-size:13px;font-weight:400;color:var(--mut);margin-left:4px}
+.nav{display:flex;gap:4px}.nav a{color:var(--mut);text-decoration:none;padding:7px 13px;border-radius:8px;white-space:nowrap}.nav a:hover{background:var(--well);color:var(--tx)}.nav a[aria-current]{background:var(--well);color:var(--tx);font-weight:600}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+h1{font-size:26px;line-height:1.25;margin:0 0 6px;font-weight:600;letter-spacing:-.01em}h2{font-size:18px;margin:0 0 4px;font-weight:600}h3{font-size:15px;margin:0 0 8px;font-weight:600}
+main{max-width:1080px;margin:0 auto;padding:36px 20px 56px}p{margin:0;color:var(--mut);max-width:70ch}a{color:var(--tx)}:focus-visible{outline:2px solid var(--sim);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh)}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:26px 0 34px}.tool{display:flex;flex-direction:column;overflow:hidden;text-decoration:none;transition:border-color .12s}.tool:hover{border-color:var(--mut)}
+.tool svg{display:block;width:100%;height:auto;background:var(--sky)}.tool div{padding:18px 20px 20px;display:flex;flex-direction:column;flex:1}.tool ul{margin:12px 0 18px;padding-left:18px;color:var(--tx)}.tool li{margin:3px 0}
+.go{margin-top:auto;align-self:flex-start;background:var(--ink);color:var(--inkTx);border-radius:8px;padding:8px 16px;font-weight:600}.tool:hover .go{opacity:.88}
+.more{display:grid;grid-template-columns:1fr 1fr;gap:18px 40px}.more ul{list-style:none;margin:0;padding:0}.more li{border-top:1px solid var(--line);padding:9px 0}.more li span{display:block;color:var(--mut);font-size:13px}.more p{font-size:13px;margin-top:8px}
+code{font-family:Consolas,monospace}
+@media(max-width:720px){main{padding:22px 12px 40px}.tools,.more{grid-template-columns:minmax(0,1fr)}.bar{padding:10px}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="logo" href="index.html" title="Trang chính"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="15" cy="20" rx="12" ry="5.5" fill="none" stroke="var(--sim)" stroke-width="2.5"/><path d="M12 2h6v8l-3 8-3-8z" fill="var(--ink)"/><circle cx="15" cy="20" r="2.4" fill="var(--real)"/></svg><span>grblHAL <small>SKR 1.4 Turbo</small></span></a>
+  <nav class="nav" aria-label="Các công cụ"><a href="skr14-config.html">Cấu hình board</a><a href="rtcp-sim.html">Mô phỏng RTCP</a></nav>
+</div></header>
+<main>
+<h1>Công cụ cho máy CNC dùng SKR 1.4 Turbo</h1>
+<p>Mở bằng Chrome hoặc Edge trên máy tính để kết nối được với board qua USB. Mỗi lúc chỉ một trang dùng được cổng COM, nên hãy ngắt kết nối ở trang này trước khi kết nối ở trang kia.</p>
+<div class="tools">
+<a class="card tool" href="skr14-config.html">
+  <svg viewBox="0 0 520 210" aria-hidden="true"><g fill="none" stroke-width="3" stroke-linejoin="round"><path d="M205 62V36H96M235 62V24H96" stroke="#d99a1c"/><path d="M160 105H96M160 125H70V160H96" stroke="#e0524a"/><path d="M360 95H424M360 115H400V150H424" stroke="var(--sim)"/><path d="M290 160V188H424" stroke="#3fa567"/></g><rect x="160" y="55" width="200" height="112" rx="8" fill="#173d31"/><g fill="#0f2c23" stroke="#7fb39f"><rect x="175" y="66" width="34" height="24" rx="3"/><rect x="217" y="66" width="34" height="24" rx="3"/><rect x="259" y="66" width="34" height="24" rx="3"/><rect x="301" y="66" width="34" height="24" rx="3"/></g><rect x="236" y="104" width="42" height="42" rx="3" fill="#0b1512"/><g fill="var(--card)" stroke="var(--dark)" stroke-width="1.5"><rect x="36" y="16" width="60" height="30" rx="6"/><rect x="36" y="92" width="60" height="30" rx="6"/><rect x="36" y="146" width="60" height="30" rx="6"/><rect x="424" y="80" width="60" height="30" rx="6"/><rect x="424" y="136" width="60" height="26" rx="6"/><rect x="424" y="174" width="60" height="26" rx="6"/></g></svg>
+  <div><h2>Cấu hình board</h2><p>Dùng trước, khi đấu dây và cài đặt máy.</p><ul><li>Sơ đồ đấu dây theo máy 3, 4 hoặc 5 trục</li><li>Tính bước/mm, cài spindle, homing và tâm xoay</li><li>Ghi cài đặt vào board, sao lưu ra file</li><li>Hướng dẫn căn chỉnh cơ khí từng bước</li></ul><span class="go">Mở trang cấu hình</span></div>
+</a>
+<a class="card tool" href="rtcp-sim.html">
+  <svg viewBox="0 0 520 210" aria-hidden="true"><path d="M20 196H500" stroke="var(--floor)" stroke-width="2"/><path d="M196 14h22v176h-22z" fill="#444b53"/><path d="M202 118h10v72h-10z" fill="var(--metal)"/><path d="M130 20h118v112H130z" fill="#444b53"/><circle cx="189" cy="76" r="47" fill="var(--dark)" stroke="var(--metal)" stroke-width="2"/><path d="M248 118h186v66H248z" fill="#444b53"/><path d="M256 184h18v12h-18zM408 184h18v12h-18z" fill="var(--dark)"/><path d="M262 108h156v10H262z" fill="var(--metal)"/><circle cx="372" cy="158" r="8" fill="var(--metal)"/><circle cx="398" cy="158" r="8" fill="var(--metal)"/><path d="M296 46h14v62h-14zM310 50h96v52h-96z" fill="#444b53"/><path d="M314 50h6v52h-6zM396 50h6v52h-6z" fill="var(--dark)"/><path d="M296 66l-26 5v10l26 5z" fill="var(--metal)"/><path d="M258 70h12v12h-12z" fill="#444b53"/><path d="M236 74h22v4h-22z" fill="var(--dark)"/><g transform="rotate(62 189 76)"><path d="M118 90h104l32 14v26l-32 6H118z" fill="#363c43" stroke="var(--dark)"/><path d="M78 92h36v42H78z" fill="#363c43" stroke="var(--dark)"/><path d="M150 80h84v10h-84z" fill="var(--real)" opacity=".6"/><path d="M142 80h84v10h-84z" fill="var(--sim)"/></g><circle cx="236" cy="76" r="5" fill="var(--sim)" stroke="#fff" stroke-width="2"/><circle cx="233" cy="88" r="5" fill="var(--real)" stroke="#fff" stroke-width="2"/></svg>
+  <div><h2>Mô phỏng RTCP</h2><p>Dùng sau khi đã căn chỉnh, cho máy 5 trục A–B hoặc A–C.</p><ul><li>Xem trước chuyển động của bàn xoay và dao</li><li>Chạy bài test trên máy, dừng ở từng điểm để đo</li><li>So sánh máy thật với mô phỏng ngay trên hình 3D</li><li>Tính lại tâm xoay từ số đo</li></ul><span class="go">Mở trang mô phỏng</span></div>
+</a>
+</div>
+<div class="more">
+<div><h3>Firmware</h3><ul>
+<li><a href="../firmware/Firmware_3truc.bin">Firmware_3truc.bin</a><span>Máy 3 trục X, Y, Z</span></li>
+<li><a href="../firmware/Firmware_4truc.bin">Firmware_4truc.bin</a><span>Máy 4 trục, có trục xoay A</span></li>
+<li><a href="../firmware/Firmware_5truc_AB_RTCP.bin">Firmware_5truc_AB_RTCP.bin</a><span>Máy 5 trục A–B, có RTCP</span></li>
+<li><a href="../firmware/Firmware_5truc_AC_RTCP.bin">Firmware_5truc_AC_RTCP.bin</a><span>Máy 5 trục A–C, có RTCP</span></li></ul>
+<p>Đổi tên file thành <code>firmware.bin</code> trước khi chép vào thẻ nhớ.</p></div>
+<div><h3>Tài liệu</h3><ul>
+<li><a href="../Re-ARM%20Shield%20pin%20mappings/btt_skr_1.4_turbo_wiring.md">Hướng dẫn đấu dây</a><span>Nguồn, motor, công tắc, spindle, ESC và RTCP</span></li>
+<li><a href="../gcode/rtcp/HUONG_DAN.md">Hướng dẫn test RTCP</a><span>Cách gá, cách đo và mức đạt</span></li></ul></div>
+</div>
+</main>
+</body>
+</html>
