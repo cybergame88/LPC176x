@@ -44,6 +44,10 @@ code,.mono{font-family:Consolas,monospace}
 #dia .dev.sel .w{stroke-width:4}#dia .dev.idle{opacity:.22}
 #dia .dev.live .box{fill:var(--acc)}#dia .dev.live .box~text{fill:var(--accTx)}
 .key{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin:0 5px 0 14px}
+.step{border:1px solid var(--line);border-radius:6px;margin-top:10px;padding:0 14px}.step summary{cursor:pointer;padding:10px 0;font-weight:600}.step.ok summary::after{content:" ✓ đã đạt";color:var(--ok)}
+.step[open]{padding-bottom:14px}.step ol,.step ul{margin:6px 0 10px;padding-left:22px}.step li{margin:4px 0}.step h3{font-size:14px;margin:14px 0 4px}
+.goal{border-left:3px solid var(--ok);padding-left:10px;margin:8px 0}.res{font-weight:600;margin:10px 0;min-height:1.5em}
+.fig{display:block;width:100%;max-width:560px;height:auto;margin:8px 0}.fig text{font-size:12px;fill:var(--tx)}.fig .m{fill:var(--bg);stroke:var(--mut);stroke-width:1.4}.fig .a{stroke:var(--acc);stroke-width:2.2;fill:none}.fig .d{stroke:var(--mut);stroke-dasharray:5 4;fill:none}.fig .t{fill:var(--acc)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -51,6 +55,7 @@ code,.mono{font-family:Consolas,monospace}
 <header>
   <h1>Cấu hình grblHAL – SKR 1.4</h1>
   <span id="state" class="mono">Chưa kết nối</span>
+  <a href="#align" style="color:var(--acc)">Căn chỉnh cơ khí</a>
   <button id="connect" class="pri">Kết nối board</button>
   <button id="reload" disabled>Đọc lại từ board</button>
 </header>
@@ -58,9 +63,16 @@ code,.mono{font-family:Consolas,monospace}
 <div id="msg" role="status"></div>
 
 <section>
+  <h2>Máy của bạn</h2>
+  <p>Khi đã kết nối, loại firmware được đọc từ board. Máy có thể dùng ít trục hơn firmware.</p>
+  <div class="grid"><label><span>Firmware trên board</span><select id="fw"></select></label><label><span>Số trục máy đang dùng</span><select id="use"></select></label></div>
+  <div class="note" id="useNote" hidden></div>
+</section>
+
+<section>
   <h2>Sơ đồ đấu dây</h2>
   <p>Bấm vào từng thiết bị để xem cách đấu. Sơ đồ thay đổi theo lựa chọn ở các mục bên dưới.</p>
-  <div class="scroll"><svg id="dia" viewBox="0 0 1200 800" role="group" aria-label="Sơ đồ đấu dây board SKR 1.4"></svg></div>
+  <div class="scroll"><svg id="dia" viewBox="0 0 1240 800" role="group" aria-label="Sơ đồ đấu dây board SKR 1.4"></svg></div>
   <div style="font-size:13px;color:var(--mut)"><i class="key ws" style="border-color:#2f8fe0;margin-left:0"></i>Tín hiệu<i class="key" style="border-color:#8b949c"></i>GND / cực âm<i class="key" style="border-color:#e0524a"></i>Cực dương<i class="key" style="border-color:#d99a1c"></i>Cuộn 2 của motor<i class="key" style="border-color:#3fa567"></i>Cuộn 1 của motor</div>
   <div class="note" id="diaInfo" aria-live="polite" style="background:var(--bg);color:var(--tx);border:1px solid var(--line)"></div>
   <p style="font-size:13px;margin-bottom:0">Board đặt sao cho cổng USB nằm phía dưới. Kích thước chỉ mang tính minh họa, hãy đối chiếu chữ in trên board và tắt hết nguồn trước khi đấu.</p>
@@ -78,12 +90,13 @@ code,.mono{font-family:Consolas,monospace}
   <h2>2. Các trục</h2>
   <p>Chọn kiểu truyền động để tính bước/mm. Nếu đã biết bước/mm thì nhập thẳng.</p>
   <div class="scroll"><table id="axes"></table></div>
+  <p id="rotHelp" hidden style="margin-top:8px">Trục xoay tính bằng độ: bước/độ, độ/phút, độ/s². Tỉ số truyền là số vòng motor cho một vòng bàn xoay. Hành trình 0 nghĩa là xoay không giới hạn.</p>
   <h2 style="margin-top:16px;font-size:15px">Hiệu chỉnh bước/mm</h2>
   <p>Cho trục chạy một quãng đường, đo quãng đường thật rồi nhập vào đây.</p>
   <div class="grid">
-    <label><span>Trục</span><select id="calAxis"><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label>
-    <label><span>Quãng đường đã ra lệnh (mm)</span><input id="calCmd" type="number" step="any" value="100"></label>
-    <label><span>Quãng đường đo được (mm)</span><input id="calMeas" type="number" step="any"></label>
+    <label><span>Trục</span><select id="calAxis"></select></label>
+    <label><span>Quãng đường đã ra lệnh (mm hoặc độ)</span><input id="calCmd" type="number" step="any" value="100"></label>
+    <label><span>Quãng đường đo được (mm hoặc độ)</span><input id="calMeas" type="number" step="any"></label>
     <label><span>&nbsp;</span><button id="calBtn">Tính lại bước/mm</button></label>
   </div>
 </section>
@@ -100,6 +113,13 @@ code,.mono{font-family:Consolas,monospace}
   <div class="grid" id="homing"></div>
 </section>
 
+<section id="rtcpSec" hidden>
+  <h2>RTCP: giữ mũi dao đúng điểm khi bàn xoay</h2>
+  <p id="rtHelp"></p>
+  <div class="grid" id="rtcp"></div>
+  <p style="margin:10px 0 0">Bật bằng <code>M851</code> sau khi homing, tắt bằng <code>M850</code>. Chiều dài dao phải khai báo bằng <code>G43</code> hoặc <code>G43.1</code>. Tắt RTCP trước khi thay dao hoặc chạy <code>G28</code>, <code>G30</code>, <code>G53</code>.</p>
+</section>
+
 <section>
   <h2>5. Xem lại và ghi</h2>
   <div id="warns"></div>
@@ -114,17 +134,37 @@ code,.mono{font-family:Consolas,monospace}
   </div>
 </section>
 
+<section id="align">
+  <h2>6. Căn chỉnh cơ khí</h2>
+  <p>Làm sau khi các motor đã chạy đúng chiều và công tắc đã hoạt động. Đi đúng thứ tự từ trên xuống: sửa bước trước sẽ làm thay đổi kết quả các bước sau.</p>
+  <div class="note err">Tháo dao, ngắt điện spindle và để tay gần E-stop. Tắt nguồn trước khi nới ốc, chêm căn hoặc quay trục bằng tay.</div>
+  <details class="step" id="jogBox"><summary>Di chuyển máy từ trang này</summary>
+    <p>Cổng COM chỉ dùng được cho một phần mềm, nên khi trang này đang kết nối thì di chuyển máy bằng các nút dưới đây. Mỗi lần bấm máy chạy đúng một bước.</p>
+    <label style="display:block;margin-bottom:10px"><input type="checkbox" id="alSafe">Đã tháo dao, spindle không có điện, quanh máy không vướng</label>
+    <div class="grid"><label><span>Mỗi bước (mm hoặc độ)</span><select id="alStep"><option>0.01</option><option selected>0.1</option><option>1</option><option>10</option></select></label><label><span>Tốc độ (mm hoặc độ/phút, tối đa 1000)</span><input id="alFeed" type="number" min="1" max="1000" value="100"></label></div>
+    <div class="row" id="jogBtns"></div>
+    <div class="row"><button id="jogHome">Homing ($H)</button><button id="jogStop" style="background:var(--err);border-color:var(--err);color:var(--card);font-weight:600">Dừng</button><span id="alPos" class="mono"></span></div>
+  </details>
+  <div id="steps"></div>
+</section>
+
 <section><h2>Nhật ký</h2><div id="log" class="mono"></div></section>
 </main>
 
 <script>
 'use strict';
-const AX=['X','Y','Z'];
+let ALL='XYZ',AX=['X','Y','Z'],rtcp=false; // ALL: trục của firmware, AX: trục máy dùng, từ trục thứ 4 là trục xoay
+const FWS=[['XYZ','3 trục (X Y Z)'],['XYZA','4 trục (thêm A)'],['XYZAB','5 trục A–B, có RTCP'],['XYZAC','5 trục A–C, có RTCP']];
+const usedMask=()=>(1<<AX.length)-1,allMask=()=>(1<<ALL.length)-1,isRot=i=>i>=3;
 const DEF={3:0,5:0,6:0,14:0,16:0,20:0,21:0,22:0,23:0,24:25,25:500,27:1,30:1000,31:0,32:0,33:5000,34:0,35:0,36:100,394:0,
- 100:250,101:250,102:250,110:500,111:500,112:500,120:10,121:10,122:10,130:200,131:200,132:200,140:500,141:500,142:500,150:16,151:16,152:16};
+ 100:250,101:250,102:250,110:500,111:500,112:500,120:10,121:10,122:10,130:200,131:200,132:200,140:500,141:500,142:500,150:16,151:16,152:16,
+ 103:250,104:250,113:500,114:500,123:10,124:10,133:200,134:200,143:500,144:500,153:16,154:16,44:4,45:3,46:0,47:0,48:0,
+ 640:0,641:0,642:0,643:0,644:.5,645:0,646:0,647:0};
 const NAMES={3:'Đảo chiều trục',5:'Loại công tắc hành trình',6:'Loại probe',14:'Loại nút điều khiển',16:'Đảo tín hiệu spindle',20:'Giới hạn mềm',21:'Giới hạn cứng',22:'Homing',23:'Hướng homing',24:'Tốc độ homing chậm',25:'Tốc độ homing nhanh',27:'Khoảng lùi sau homing',30:'Tốc độ spindle tối đa',31:'Tốc độ spindle tối thiểu',32:'Chế độ máy',33:'Tần số PWM',34:'PWM khi tắt',35:'PWM thấp nhất',36:'PWM cao nhất',394:'Chờ spindle đạt tốc độ'};
-AX.forEach((a,i)=>{NAMES[100+i]=a+': bước/mm';NAMES[110+i]=a+': tốc độ tối đa';NAMES[120+i]=a+': gia tốc';NAMES[130+i]=a+': hành trình';NAMES[140+i]=a+': dòng motor';NAMES[150+i]=a+': vi bước'});
+Object.assign(NAMES,{338:'Trục có driver TMC2209',376:'Trục xoay',640:'Tâm trục A theo Y',641:'Tâm trục A theo Z',642:'Tâm bàn xoay theo X',643:'Tâm bàn xoay theo Y/Z',644:'RTCP: góc mỗi đoạn',645:'RTCP: đảo chiều góc',646:'Góc 0 của trục A',647:'Góc 0 của bàn xoay'});for(let i=0;i<5;i++)NAMES[44+i]='Lượt homing '+(i+1);
+function axisNames(){[...ALL].forEach((a,i)=>{NAMES[100+i]=a+(isRot(i)?': bước/độ':': bước/mm');NAMES[110+i]=a+': tốc độ tối đa';NAMES[120+i]=a+': gia tốc';NAMES[130+i]=a+': hành trình';NAMES[140+i]=a+': dòng motor';NAMES[150+i]=a+': vi bước'})}
 const DRIVES=[['','Nhập bước/mm trực tiếp',0],['t8','Vít me T8, bước ren 8 mm',8],['t82','Vít me T8, bước ren 2 mm',2],['1204','Vít me bi 1204',4],['1605','Vít me bi 1605',5],['1610','Vít me bi 1610',10],['g16','Đai GT2, puly 16 răng',32],['g20','Đai GT2, puly 20 răng',40],['mm','Khác, nhập mm/vòng',null]];
+const RATIOS=[['','Nhập bước/độ trực tiếp',0],['r1','Nối trực tiếp 1:1',1],['r3','Đai hoặc bánh răng 3:1',3],['r5','Hộp số 5:1',5],['r10','Hộp số 10:1',10],['r50','Harmonic 50:1',50],['r100','Harmonic 100:1',100],['r90','Trục vít 90:1',90],['mm','Khác, nhập tỉ số truyền',null]];
 const SP={dc:['DC 12/24 V (đầu BED)',[1000,0,0,100],'Đấu vào đầu BED, phải có diode dập xung.'],
  bldc:['Brushless, driver công nghiệp (Neopixel)',[1000,0,0,100],'Tín hiệu 5 V từ đầu Neopixel. Kiểm tra dải tần số PWM trong tài liệu của driver.'],
  vfd:['Biến tần VFD qua module 0–10 V (Neopixel)',[1000,0,0,100],'Neopixel nối vào module PWM → 0–10 V, không nối thẳng vào biến tần.'],
@@ -134,7 +174,7 @@ const ERR={2:'Sai định dạng số',4:'Không được là số âm',8:'Máy 
 
 /* ---- Logic thuần ---- */
 const same=(a,b)=>a!==undefined&&b!==undefined&&(String(a)===String(b)||Math.abs(Number(a)-Number(b))<0.0006);
-const calcSteps=(rev,micro,mm)=>+(rev*micro/mm).toFixed(5);
+const calcSteps=(rev,micro,mm)=>+(rev*micro/mm).toFixed(5),calcRot=(rev,micro,ratio)=>+(rev*micro*ratio/360).toFixed(5);
 const withBits=(cur,mask,val)=>((Number(cur)||0)&~mask)|val;
 function parseSettings(text){const m={};for(const l of text.split(/\r?\n/)){const r=/^\s*\$(\d+)\s*=\s*([^;(]*?)\s*$/.exec(l.replace(/[;(].*$/,''));if(r&&r[2]!=='')m[r[1]]=r[2]}return m}
 // Thứ tự: tắt giới hạn mềm trước homing, bật homing trước giới hạn mềm
@@ -143,18 +183,28 @@ function buildSettings(f,cur){
   const s={},bits=a=>a.reduce((v,b,i)=>v|(b?1<<i:0),0);
   s[14]=withBits(cur[14],7,bits([f.estop=='no',f.hold=='no',f.start=='no']));
   s[6]=withBits(cur[6],1,f.probe=='no'?1:0);
-  s[5]=bits(f.lim.map(v=>v=='no'));s[3]=bits(f.axes.map(a=>a.inv));s[23]=bits(f.homeDir.map(v=>v=='-'));
+  const um=usedMask(),un=allMask()&~um;
+  // Trục không dùng: công tắc để hở phải khai báo như loại NO
+  s[5]=bits(f.lim.map(v=>v=='no'))|un;s[3]=withBits(cur[3],um,bits(f.axes.map(a=>a.inv)));s[23]=withBits(cur[23],um,bits(f.homeDir.map(v=>v=='-')));
   f.axes.forEach((a,i)=>{s[100+i]=a.steps;s[110+i]=a.rate;s[120+i]=a.acc;s[130+i]=a.travel;s[140+i]=a.cur;s[150+i]=a.micro});
   s[30]=f.rpmMax;s[31]=f.rpmMin;s[33]=f.pwm[0];s[34]=f.pwm[1];s[35]=f.pwm[2];s[36]=f.pwm[3];s[394]=f.delay;
   s[32]=f.sp=='custom'?(cur[32]??0):0;
   s[16]=withBits(cur[16],3,(f.enLow?1:0)|(f.dirLow?2:0));
   s[22]=f.homing?withBits(cur[22],1,1):0;s[21]=f.hard?withBits(cur[21],1,1):0;s[20]=f.homing&&f.soft?1:0;
+  if(ALL.length>3){s[338]=um;s[376]=(1<<ALL.length-3)-1;
+    if(f.hard)s[21]=withBits(cur[21],5,f.homeRot.some(x=>x)?1:5);
+    const c=[...ALL].map((a,i)=>(cur[44+i]===undefined?DEF[44+i]:Number(cur[44+i]))&7);
+    f.homeRot.forEach((x,i)=>{if(x)c[c.indexOf(0)]=8<<i});c.forEach((x,i)=>s[44+i]=x)}
+  if(f.rt)f.rt.forEach((x,i)=>s[640+i]=x);
   s[24]=f.homeFeed;s[25]=f.homeSeek;s[27]=f.pull;
   return s}
+const SIGNED=[640,641,642,643,646,647];
 function validate(s){const e=[],w=[];
-  for(const i in s)if(s[i]===''||!Number.isFinite(Number(s[i])))e.push(`${NAMES[i]||'$'+i}: chưa có giá trị hợp lệ.`);else if(Number(s[i])<0)e.push(`${NAMES[i]||'$'+i}: không được là số âm.`);
-  AX.forEach((a,i)=>{for(const b of[100,110,120,130,140])if(Number(s[b+i])===0)e.push(`${NAMES[b+i]} phải lớn hơn 0.`);
+  for(const i in s)if(s[i]===''||!Number.isFinite(Number(s[i])))e.push(`${NAMES[i]||'$'+i}: chưa có giá trị hợp lệ.`);else if(Number(s[i])<0&&!SIGNED.includes(+i))e.push(`${NAMES[i]||'$'+i}: không được là số âm.`);
+  AX.forEach((a,i)=>{for(const b of[100,110,120,130,140])if(Number(s[b+i])===0&&!(b==130&&isRot(i)))e.push(`${NAMES[b+i]} phải lớn hơn 0.`);
     if(s[140+i]>1200)w.push(`Dòng motor ${a} là ${s[140+i]} mA. Kiểm tra định mức motor và tản nhiệt của TMC2209.`)});
+  if(s[644]!==undefined){if(+s[644]<.1||+s[644]>5)e.push('RTCP: góc mỗi đoạn phải từ 0.1 đến 5 độ.');
+    if([640,641,642,643].every(i=>+s[i]===0))w.push('Chưa nhập tâm trục xoay nên board sẽ từ chối bật RTCP (M851).')}
   if(+s[30]<=+s[31])e.push('Tốc độ spindle tối đa phải lớn hơn tốc độ tối thiểu.');
   if(+s[33]<=0)e.push('Tần số PWM phải lớn hơn 0.');
   for(const i of[34,35,36])if(+s[i]>100)e.push(`${NAMES[i]} không được quá 100%.`);
@@ -163,7 +213,7 @@ function validate(s){const e=[],w=[];
   if(s[14]&1)w.push('E-stop đang đặt là “NO hoặc chưa nối”: đứt dây E-stop sẽ không được phát hiện. Khi chạy máy thật nên dùng loại NC.');
   if(s[5])w.push('Có trục dùng công tắc NO: đứt dây công tắc sẽ không được phát hiện.');
   return{e,w}}
-function parseStatus(l){const r=/^<([^|>]+)(.*)>$/.exec(l);if(!r)return null;const p=/\|Pn:([A-Z]*)/.exec(r[2]);return{state:r[1],pins:p?p[1]:''}}
+function parseStatus(l){const r=/^<([^|>]+)(.*)>$/.exec(l);if(!r)return null;const p=/\|Pn:([A-Z]*)/.exec(r[2]);return{state:r[1],pins:p?p[1]:'',rtcp:/\|RTCP:1/.test(r[2]),mpos:(/\|MPos:([-\d.,]+)/.exec(r[2])||[,''])[1].split(',').filter(Boolean).map(Number)}}
 
 /* ---- Giao diện ---- */
 const $=id=>document.getElementById(id);
@@ -173,18 +223,37 @@ const sel=(id,label,l)=>`<label><span>${label}</span><select id="${id}">${opt(l)
 const num=(id,label)=>`<label><span>${label}</span><input id="${id}" type="number" min="0" step="any"></label>`;
 const chk=(id,label)=>`<label><input id="${id}" type="checkbox">${label}</label>`;
 const NCNO=[['nc','NC (thường đóng)'],['no','NO hoặc chưa nối']];
+let PINS=[];
+$('fw').innerHTML=opt(FWS);
+$('spindle').innerHTML=sel('sp','Loại spindle',Object.entries(SP).map(([k,v])=>[k,v[0]]))+num('rpmMax','Tốc độ tối đa (vòng/phút)')+num('rpmMin','Tốc độ tối thiểu (vòng/phút)')+num('pwm0','Tần số PWM (Hz)')+num('pwm1','PWM khi tắt (%)')+num('pwm2','PWM thấp nhất (%)')+num('pwm3','PWM cao nhất (%)')+num('delay','Chờ đạt tốc độ (giây)')+chk('enLow','Relay bật/tắt kích mức thấp')+chk('dirLow','Relay chiều quay kích mức thấp');
+function build(){axisNames();const R=AX.length>3,unit=R?' hoặc độ':'';
 $('inputs').innerHTML=sel('estop','E-stop (EXP2 chân 6)',NCNO)+sel('hold','Feed hold (EXP2 chân 4)',NCNO)+sel('start','Cycle start (EXP2 chân 2)',NCNO)+sel('probe','Probe',NCNO)+AX.map((a,i)=>sel('lim'+i,'Công tắc hành trình '+a,NCNO)).join('');
-const rows=[['drive','Truyền động'],['mm','mm/vòng'],['rev','Motor'],['micro','Vi bước'],['steps','Bước/mm'],['inv','Đảo chiều quay'],['rate','Tốc độ tối đa (mm/phút)'],['acc','Gia tốc (mm/s²)'],['travel','Hành trình (mm)'],['cur','Dòng motor (mA RMS)']];
-$('axes').innerHTML='<thead><tr><th></th>'+AX.map(a=>`<th>Trục ${a}</th>`).join('')+'</tr></thead><tbody>'+rows.map(([k,t])=>`<tr><td>${t}</td>`+AX.map((a,i)=>{const id=k+i,al=`aria-label="${t}, trục ${a}"`;
-  if(k=='drive')return`<td><select id="${id}" ${al}>${opt(DRIVES)}</select></td>`;
+const rows=[['drive','Truyền động'],['mm',R?'mm/vòng hoặc tỉ số truyền':'mm/vòng'],['rev','Motor'],['micro','Vi bước'],['steps',R?'Bước/mm hoặc bước/độ':'Bước/mm'],['inv','Đảo chiều quay'],['rate',`Tốc độ tối đa (mm${unit}/phút)`],['acc',`Gia tốc (mm${unit}/s²)`],['travel',`Hành trình (mm${unit})`],['cur','Dòng motor (mA RMS)']];
+$('axes').innerHTML='<thead><tr><th></th>'+AX.map((a,i)=>`<th>Trục ${a}${isRot(i)?' (xoay)':''}</th>`).join('')+'</tr></thead><tbody>'+rows.map(([k,t])=>`<tr><td>${t}</td>`+AX.map((a,i)=>{const id=k+i,al=`aria-label="${t}, trục ${a}"`;
+  if(k=='drive')return`<td><select id="${id}" ${al}>${opt(isRot(i)?RATIOS:DRIVES)}</select></td>`;
   if(k=='rev')return`<td><select id="${id}" ${al}>${opt([[200,'1.8° (200 bước)'],[400,'0.9° (400 bước)']])}</select></td>`;
   if(k=='micro')return`<td><select id="${id}" ${al}>${opt([1,2,4,8,16,32,64,128,256].map(v=>[v,v]))}</select></td>`;
   if(k=='inv')return`<td><input type="checkbox" id="${id}" ${al}></td>`;
   return`<td><input type="number" min="0" step="any" id="${id}" ${al}></td>`}).join('')+'</tr>').join('')+'</tbody>';
-$('spindle').innerHTML=sel('sp','Loại spindle',Object.entries(SP).map(([k,v])=>[k,v[0]]))+num('rpmMax','Tốc độ tối đa (vòng/phút)')+num('rpmMin','Tốc độ tối thiểu (vòng/phút)')+num('pwm0','Tần số PWM (Hz)')+num('pwm1','PWM khi tắt (%)')+num('pwm2','PWM thấp nhất (%)')+num('pwm3','PWM cao nhất (%)')+num('delay','Chờ đạt tốc độ (giây)')+chk('enLow','Relay bật/tắt kích mức thấp')+chk('dirLow','Relay chiều quay kích mức thấp');
-$('homing').innerHTML=chk('homingOn','Bật homing')+chk('hard','Bật giới hạn cứng')+chk('soft','Bật giới hạn mềm (cần homing)')+AX.map((a,i)=>sel('hd'+i,`Công tắc gốc trục ${a} nằm ở`,[['+','Đầu dương (+)'],['-','Đầu âm (−)']])).join('')+num('homeSeek','Tốc độ tìm nhanh (mm/phút)')+num('homeFeed','Tốc độ tìm chậm (mm/phút)')+num('pull','Khoảng lùi (mm)');
-const PINS=[['R','E-stop'],['H','Feed hold'],['S','Cycle start'],['P','Probe'],['X','Hành trình X'],['Y','Hành trình Y'],['Z','Hành trình Z']];
+$('homing').innerHTML=chk('homingOn','Bật homing')+chk('hard','Bật giới hạn cứng')+chk('soft','Bật giới hạn mềm (cần homing)')+AX.map((a,i)=>sel('hd'+i,`Công tắc gốc trục ${a} nằm ở`,[['+','Đầu dương (+)'],['-','Đầu âm (−)']])).join('')+AX.map((a,i)=>isRot(i)?chk('hr'+i,`Trục ${a} có công tắc gốc, tham gia homing`):'').join('')+num('homeSeek','Tốc độ tìm nhanh (mm/phút)')+num('homeFeed','Tốc độ tìm chậm (mm/phút)')+num('pull','Khoảng lùi (mm)');
+PINS=[['R','E-stop'],['H','Feed hold'],['S','Cycle start'],['P','Probe'],...AX.map(a=>[a,'Hành trình '+a])];
 $('pins').innerHTML=PINS.map(([c,t])=>`<span class="chip" id="pin${c}">${t}</span>`).join('');
+$('calAxis').innerHTML=opt(AX.map((a,i)=>[i,a]));$('rotHelp').hidden=!R;
+const five=rtcp&&AX.length==5,T=ALL[4],P=T=='C'?'Y':'Z',an=(id,label)=>num(id,label).replace(' min="0"','');$('rtcpSec').hidden=!five;
+$('rtHelp').textContent=`Nhập theo tọa độ máy (MPos), đo bằng dao chuẩn, khi trục A và ${T} ở góc 0. Mặt bàn ${T} khi A ở góc 0 phải vuông góc với trục ${T=='C'?'Z':'Y'}.`;
+$('rtcp').innerHTML=five?an('rt0','Tâm trục A theo Y (mm)')+an('rt1','Tâm trục A theo Z (mm)')+an('rt2',`Tâm trục ${T} theo X (mm)`)+an('rt3',`Tâm trục ${T} theo ${P} (mm)`)+an('rt6','MPos của A khi ở góc 0 (độ)')+an('rt7',`MPos của ${T} khi ở góc 0 (độ)`)+num('rt4','Góc tối đa mỗi đoạn nhỏ (độ)')+chk('rr0','Góc A ngược quy tắc bàn tay phải')+chk('rr1',`Góc ${T} ngược quy tắc bàn tay phải`):'';
+$('fw').value=ALL;$('use').innerHTML=opt([...ALL].map((a,i)=>[i+1,`${i+1} trục (${[...ALL.slice(0,i+1)].join(' ')})`]).slice(2),AX.length);
+const off=[...ALL.slice(AX.length)];$('useNote').hidden=!off.length;$('useNote').textContent=`Trục ${off.join(', ')} sẽ được tắt: không khởi động driver TMC2209, không homing, bỏ qua công tắc hành trình. Để trống ${off.map(a=>a=='A'?'E0, E0DET':'E1, E1DET').join(', ')} và không dùng chữ ${off.join(', ')} trong G-code.`;
+AX.forEach((a,i)=>{
+  $('drive'+i).addEventListener('change',()=>{const d=(isRot(i)?RATIOS:DRIVES).find(x=>x[0]==$('drive'+i).value);$('mm'+i).disabled=d[0]!='mm';$('mm'+i).value=d[2]||'';recalc(i)});
+  for(const k of['mm','rev','micro'])$(k+i).addEventListener('input',()=>recalc(i));
+  $('steps'+i).addEventListener('input',()=>{$('drive'+i).value='';$('mm'+i).value='';$('mm'+i).disabled=true})});
+drawBoard();buildAlign()}
+// Đổi số trục mà vẫn giữ các giá trị đang nhập
+function setAxes(all,n,keep=true){const old={};if(keep)document.querySelectorAll('main input[id],main select[id]').forEach(e=>{if(e.type!='file'&&e.id!='fw'&&e.id!='use')old[e.id]=e.type=='checkbox'?e.checked:e.value});
+  ALL=all;AX=[...all.slice(0,n)];build();fillForm({...(cur||{}),...extra},true);
+  for(const id in old){const e=$(id);if(e)e.type=='checkbox'?e.checked=old[id]:e.value=old[id]}
+  AX.forEach((a,i)=>$('mm'+i).disabled=$('drive'+i).value!='mm');refresh()}
 
 /* ---- Sơ đồ đấu dây ---- */
 let picked='psu';
@@ -193,28 +262,32 @@ const wire=(c,d)=>`<path class="w ${c}" d="${d}"/>`;
 const con=(x,y,w,h,off)=>`<rect class="con${off?' off':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`;
 const dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="3.6" fill="#d9c36a"/>`;
 const dev=(id,label,wires,x,y,w,h,lines)=>`<g class="dev" id="d_${id}" data-id="${id}" tabindex="0" role="button" aria-label="${label}">${wires}<rect class="box" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>${lines.map((t,i)=>`<text x="${x+w/2}" y="${y+h/2+4+(i-(lines.length-1)/2)*15}" text-anchor="middle"${i?` class="s" id="t_${id}${i}"`:''}>${t}</text>`).join('')}</g>`;
-(function(){let b='<rect class="brd" x="230" y="125" width="700" height="535" rx="10"/><g class="b">';
-  [[329,'X'],[413,'Y'],[497,'Z'],[581,'Z']].forEach(([x,t])=>{b+=con(x,132,80,34);['2B','2A','1A','1B'].forEach((k,i)=>b+=dot(x+13+i*18,142)+tx(x+13+i*18,160,k,'bs'))});
-  [[665,'E0'],[749,'E1']].forEach(([x,t])=>b+=`<g class="off">${con(x,132,80,34)}${tx(x+40,153,t)}</g>`);
-  [[239,'X'],[375,'Y'],[516,'Z']].forEach(([x,t])=>{b+=con(x,178,126,78)+tx(x+48,204,'Driver '+t)+tx(x+48,220,'TMC2209','bs')+tx(x+48,240,'jumper CS/RX →','bs');
+function drawBoard(){let b='<rect class="brd" x="230" y="125" width="740" height="535" rx="10"/><g class="b">';
+  [[329,'X'],[413,'Y'],[497,'Z'],[581,'Z'],...(AX[3]?[[665,'E0']]:[]),...(AX[4]?[[749,'E1']]:[])].forEach(([x,t])=>{b+=con(x,132,80,34);['2B','2A','1A','1B'].forEach((k,i)=>b+=dot(x+13+i*18,142)+tx(x+13+i*18,160,k,'bs'))});
+  [[665,'E0'],[749,'E1']].slice(AX.length-3).forEach(([x,t])=>b+=`<g class="off">${con(x,132,80,34)}${tx(x+40,153,t)}</g>`);
+  [[239,'X'],[375,'Y'],[516,'Z'],...(AX[3]?[[652,'E0 → A']]:[]),...(AX[4]?[[790,'E1 → '+AX[4]]]:[])].forEach(([x,t])=>{b+=con(x,178,126,78)+tx(x+48,204,'Driver '+t)+tx(x+48,220,'TMC2209','bs')+tx(x+48,240,'jumper CS/RX →','bs');
     for(let i=0;i<4;i++)for(let j=0;j<2;j++)b+=dot(x+100+j*13,190+i*17);b+=`<rect x="${x+94}" y="${190+34-6}" width="25" height="12" rx="4" fill="none" stroke="#ffb84d" stroke-width="2.4"/>`});
-  [[652,'E0'],[790,'E1']].forEach(([x,t])=>b+=`<g class="off">${con(x,178,126,78)}${tx(x+63,221,'Driver '+t+' (không dùng)','bs')}</g>`);
+  [[652,'E0'],[790,'E1']].slice(AX.length-3).forEach(([x,t])=>b+=`<g class="off">${con(x,178,126,78)}${tx(x+63,221,'Driver '+t+' (không dùng)','bs')}</g>`);
   b+=`<g class="off">${con(231,331,66,62)}${tx(264,366,'HE1')}${con(231,396,66,62)}${tx(264,431,'HE0')}</g>`;
   b+=con(231,466,66,64)+tx(272,502,'BED')+dot(241,482)+dot(241,514)+tx(253,486,'−')+tx(253,518,'+');
   b+=con(231,546,66,64)+tx(272,582,'DCIN')+dot(241,562)+dot(241,594)+tx(253,566,'+')+tx(253,598,'−');
   b+=con(384,585,76,75)+tx(422,627,'USB')+con(501,585,96,75)+tx(549,627,'Thẻ nhớ');
   b+=`<rect x="450" y="318" width="110" height="110" rx="4" fill="#0b1f19" stroke="#7fb39f"/>`+tx(505,370,'LPC1768')+tx(505,386,'/ 1769');
   b+=tx(400,478,'Jumper 5 V','bs')+con(436,462,22,60);[472,492,512].forEach(y=>b+=dot(447,y));b+=tx(464,476,'VDD','bs','start')+tx(464,496,'+5V','bs','start')+tx(464,516,'USB','bs','start')+'<rect x="440" y="465" width="14" height="34" rx="4" fill="none" stroke="#ffb84d" stroke-width="2.4"/>';
-  [['X',313],['Y',380],['Z',447]].forEach(([a,y])=>{b+=con(772,y,38,63)+[['5V',10],['GND',32],['SIG',54]].map(([t,o])=>dot(780,y+o)+tx(797,y+o+4,t,'bs')).join('')+`<g transform="translate(821 ${y+32}) rotate(90)">${tx(0,4,a+'-STOP')}</g>`});
+  [['X',313],['Y',380],['Z',447]].forEach(([a,y])=>{b+=con(772,y,38,63)+[['5V',10],['GND',32],['SIG',54]].map(([t,o])=>dot(780,y+o)+tx(797,y+o+4,t,'bs')).join('')+`<g transform="translate(817 ${y+32}) rotate(90)">${tx(0,4,a+'-STOP')}</g>`});
+  [['E0DET',313],['E1DET',380]].forEach(([a,y],k)=>{b+=(AX[3+k]?'<g>':'<g class="off">')+con(824,y,26,63)+[10,32,54].map(o=>dot(843,y+o)).join('')+`<g transform="translate(831 ${y+32}) rotate(90)">${tx(0,3,a,'bs')}</g></g>`});
   b+=con(701,505,40,66)+[['NPWR',516],['SIG',537],['GND',558]].map(([t,y])=>dot(708,y)+tx(727,y+4,t,'bs')).join('')+tx(722,585,'Neopixel');
   b+=con(744,412,20,54)+[421,439,457].map(y=>dot(754,y)).join('')+'<rect x="747" y="432" width="14" height="32" rx="4" fill="none" stroke="#ffb84d" stroke-width="2.4"/>'+tx(738,425,'5VOT','bs','end')+tx(738,443,'NPWR','bs','end')+tx(738,461,'5V','bs','end');
   b+=con(811,543,50,32)+dot(823,566)+dot(847,566)+tx(823,557,'GND','bs')+tx(847,557,'SIG','bs')+tx(836,537,'Probe');
-  b+=con(866,279,48,126)+tx(890,274,'EXP2')+con(866,412,48,126)+tx(890,551,'EXP1');
-  for(const y0 of[292,425])for(let i=0;i<5;i++)b+=dot(878,y0+i*25)+dot(901,y0+i*25);
-  b+=[['6',342],['4',367],['2',392],['8',450],['6',475],['4',500]].map(([t,y])=>tx(862,y+4,t,'bs','end')).join('')+tx(862,296,'10','bs','end')+tx(862,429,'10','bs','end')+tx(909,288,'9','bs')+tx(909,421,'9','bs')+tx(909,520,'1','bs');
+  b+=con(906,279,48,126)+tx(930,274,'EXP2')+con(906,412,48,126)+tx(930,551,'EXP1');
+  for(const y0 of[292,425])for(let i=0;i<5;i++)b+=dot(918,y0+i*25)+dot(941,y0+i*25);
+  b+=[['6',342],['4',367],['2',392],['8',450],['6',475],['4',500]].map(([t,y])=>tx(902,y+4,t,'bs','end')).join('')+tx(902,296,'10','bs','end')+tx(902,429,'10','bs','end')+tx(949,288,'9','bs')+tx(949,421,'9','bs')+tx(949,520,'1','bs');
   b+='</g>';
   const m=(id,t,x,extra)=>dev(id,'Motor '+t,['wa','wa','wb','wb'].map((c,i)=>wire(c,`M${x+13+i*18} 142V92`)).join(''),x,42,80,50,['Motor '+t,extra].filter(Boolean));
   b+=m('mx','X',329,'')+m('my','Y',413,'')+m('mz','Z',497,'')+m('mz2','Z thứ 2',581,'nếu có');
+  if(AX[3])b+=m('ma','A',665,'cổng E0');if(AX[4])b+=m('m'+AX[4].toLowerCase(),AX[4],749,'cổng E1');
+  if(AX[3])b+=dev('lima','Công tắc hành trình A',wire('wg','M843 345H864V698H1043V716')+wire('ws','M843 367H870V690H1055V716'),1008,716,82,60,['Hành trình A','']);
+  if(AX[4])b+=dev('lim'+AX[4].toLowerCase(),'Công tắc hành trình '+AX[4],wire('wg','M843 412H876V682H1139V716')+wire('ws','M843 434H882V674H1151V716'),1104,716,82,60,['Hành trình '+AX[4],'']);
   b+=dev('dc','Spindle DC',wire('wg','M241 482H160')+wire('wp','M241 514H160')+wire('wg','M196 482V492')+wire('wp','M196 505V514')+'<path d="M189 492H203L196 503Z" fill="var(--tx)"/><path d="M188 504.5H204" stroke="var(--tx)" stroke-width="2.4"/>'+tx(196,460,'diode','s'),20,466,140,64,['Spindle DC','12/24 V, tối đa 144 W']);
   b+=dev('psu','Nguồn điện',wire('wp','M241 562H160')+wire('wg','M241 594H160'),20,546,140,64,['Bộ nguồn DC','12–24 V']);
   b+=dev('pc','Máy tính','<path d="M422 655V716" stroke="var(--mut)" stroke-width="6"/>',378,716,90,60,['Máy tính','cáp USB']);
@@ -223,20 +296,21 @@ const dev=(id,label,wires,x,y,w,h,lines)=>`<g class="dev" id="d_${id}" data-id="
   b+=dev('limz','Công tắc hành trình Z',wire('wg','M780 479H664V716')+wire('ws','M780 501H757V496H672V716'),660,716,82,60,['Hành trình Z','']);
   b+=dev('drv','Driver spindle dùng tín hiệu Neopixel',wire('wg','M708 558H692V680H808V716')+wire('ws','M708 537H684V688H796V716'),750,716,152,60,['','','nguồn riêng']);
   b+=dev('probe','Probe',wire('wg','M823 566V672H948V716')+wire('ws','M847 566V664H960V716'),912,716,86,60,['Probe','']);
-  b+=dev('estop','E-stop',wire('ws','M878 342V354H960V298H1010')+wire('wg','M901 292H945V252H1185V292H1165'),1010,268,155,48,['E-stop','']);
-  b+=dev('hold','Feed hold',wire('ws','M878 367V379H970V350H1010')+wire('wg','M1185 292V348H1165'),1010,324,155,48,['Feed hold','']);
-  b+=dev('start','Cycle start',wire('ws','M878 392V404H1010')+wire('wg','M1185 348V404H1165'),1010,380,155,48,['Cycle start','']);
-  b+=dev('relay','Module relay',wire('wg','M901 425H985V452H1010')+wire('ws','M878 450V462H1010')+wire('ws','M878 475V487H1010')+wire('ws','M878 500V512H1010')+wire('ws','M901 525H1010'),1010,440,155,100,[]);
+  b+=dev('estop','E-stop',wire('ws','M918 342V354H1000V298H1050')+wire('wg','M941 292H985V252H1225V292H1205'),1050,268,155,48,['E-stop','']);
+  b+=dev('hold','Feed hold',wire('ws','M918 367V379H1010V350H1050')+wire('wg','M1225 292V348H1205'),1050,324,155,48,['Feed hold','']);
+  b+=dev('start','Cycle start',wire('ws','M918 392V404H1050')+wire('wg','M1225 348V404H1205'),1050,380,155,48,['Cycle start','']);
+  b+=dev('relay','Module relay',wire('wg','M941 425H1025V452H1050')+wire('ws','M918 450V462H1050')+wire('ws','M918 475V487H1050')+wire('ws','M918 500V512H1050')+wire('ws','M941 525H1050'),1050,440,155,100,[]);
   $('dia').innerHTML=b;
-  $('d_relay').insertAdjacentHTML('beforeend',[['GND (9)',453],['Spindle bật/tắt (8)',468],['Chiều quay (6)',491],['Flood (4)',514],['Mist (1)',530]].map(([t,y])=>tx(1017,y,t,'s','start')).join('')+tx(1088,556,'Module relay, kích 3.3 V')+tx(1088,571,'(số trong ngoặc: chân EXP1)','s'));
+  $('d_relay').insertAdjacentHTML('beforeend',[['GND (9)',453],['Spindle bật/tắt (8)',468],['Chiều quay (6)',491],['Flood (4)',514],['Mist (1)',530]].map(([t,y])=>tx(1057,y,t,'s','start')).join('')+tx(1128,556,'Module relay, kích 3.3 V')+tx(1128,571,'(số trong ngoặc: chân EXP1)','s'));
+}
   $('dia').addEventListener('click',e=>{const g=e.target.closest('.dev');if(g){picked=g.dataset.id;drawDia()}});
-  $('dia').addEventListener('keydown',e=>{const g=e.target.closest('.dev');if(g&&(e.key=='Enter'||e.key==' ')){e.preventDefault();picked=g.dataset.id;drawDia()}})})();
+  $('dia').addEventListener('keydown',e=>{const g=e.target.closest('.dev');if(g&&(e.key=='Enter'||e.key==' ')){e.preventDefault();picked=g.dataset.id;drawDia()}});
 const DRV={bldc:['Driver brushless','PWM 5 V'],vfd:['Module 0–10 V → VFD','PWM 5 V vào module'],esc:['ESC → motor brushless','xung 1–2 ms']};
 function diaInfo(id){
   const sw=(name,pin,no)=>`${name}: nối hai dây vào ${pin}. Đang chọn loại ${no?'NO (dùng tiếp điểm COM và NO), hoặc chưa nối':'NC (dùng tiếp điểm COM và NC)'}.`;
-  const no=i=>$(i).value=='no',i='xyz'.indexOf(id[3]);
-  if(/^m[xyz]/.test(id))return`Motor ${id[1].toUpperCase()}: một cuộn vào 1A–1B, cuộn kia vào 2A–2B. Dùng đồng hồ đo thông mạch để tìm từng cuộn. ${id[1]=='z'?'Hai đầu Z mắc song song, dòng bị chia đôi khi dùng hai motor. ':''}Dưới driver chỉ cắm một jumper ở hàng CS/RX. Không cắm hoặc rút motor khi đang có điện.`;
-  if(/^lim/.test(id)){const a=AX[i];return sw('Công tắc hành trình '+a,`chân GND và SIG của đầu ${a}-STOP, để trống 5V`,no('lim'+i))+' Phải cắt chân DIAG của driver TMC2209 cùng trục, nếu không công tắc sẽ không có tác dụng.'}
+  const no=i=>$(i).value=='no',i=AX.indexOf((id[3]||'').toUpperCase());
+  if(/^m[a-z]2?$/.test(id))return`Motor ${id[1].toUpperCase()}${id=='ma'?' (cổng E0)':/^m[bc]$/.test(id)?' (cổng E1)':''}: một cuộn vào 1A–1B, cuộn kia vào 2A–2B. Dùng đồng hồ đo thông mạch để tìm từng cuộn. ${id[1]=='z'?'Hai đầu Z mắc song song, dòng bị chia đôi khi dùng hai motor. ':''}Dưới driver chỉ cắm một jumper ở hàng CS/RX. Không cắm hoặc rút motor khi đang có điện.`;
+  if(/^lim/.test(id)){const a=AX[i];return sw('Công tắc hành trình '+a,`chân GND và SIG của đầu ${i<3?a+'-STOP':i==3?'E0DET':'E1DET'}, để trống 5V`,no('lim'+i))+' Phải cắt chân DIAG của driver TMC2209 cùng trục, nếu không công tắc sẽ không có tác dụng.'+(isRot(i)?' Nếu trục xoay không có công tắc, để trống đầu này và chọn NO.':'')}
   return{psu:'Bộ nguồn: nối 12–24 V vào DCIN, đúng cực + và − in trên board. Khi chạy bằng nguồn này, jumper 5 V đặt ở VDD – +5V.',
    pc:'Máy tính: dùng cáp USB có truyền dữ liệu. Mỗi lúc chỉ một phần mềm dùng được cổng COM.',
    dc:'Spindle DC: nối + và − của spindle vào HB+ và HB−. Bắt buộc có diode, vạch trắng (cathode) về phía HB+. Chỉ dùng khi điện áp spindle bằng điện áp nguồn. Không nối cùng lúc với spindle ở đầu Neopixel.',
@@ -246,25 +320,30 @@ function diaInfo(id){
    hold:sw('Feed hold','EXP2 chân 4 và chân 9 (GND)',no('hold')),start:sw('Cycle start','EXP2 chân 2 và chân 9 (GND)',no('start')),
    relay:'Module relay: EXP1 chân 8 bật/tắt spindle, chân 6 chiều quay, chân 4 Flood, chân 1 Mist, chân 9 GND. Các chân này chỉ là tín hiệu 3.3 V, không nối thẳng vào cuộn relay, bơm hoặc van. Cấp nguồn cho module theo tài liệu của nó.'}[id]}
 function drawDia(){const sp=$('sp').value,t=(id,x)=>{$(id).textContent=x},k=i=>$(i).value=='no'?'NO / chưa nối':'NC';
-  AX.forEach((a,i)=>t('t_lim'+'xyz'[i]+'1',k('lim'+i)));for(const i of['estop','hold','start','probe'])t(`t_${i}1`,k(i));
+  if(!$('d_'+picked))picked='psu';
+  AX.forEach((a,i)=>t('t_lim'+a.toLowerCase()+'1',k('lim'+i)));for(const i of['estop','hold','start','probe'])t(`t_${i}1`,k(i));
   const d=DRV[sp]||['Brushless / ESC / VFD','chọn loại ở mục 3'];$('d_drv').querySelector('.box').nextElementSibling.textContent=d[0];t('t_drv1',d[1]);
   $('d_dc').classList.toggle('idle',!!DRV[sp]);$('d_drv').classList.toggle('idle',sp=='dc');
   document.querySelectorAll('#dia .dev').forEach(g=>g.classList.toggle('sel',g.dataset.id==picked));$('diaInfo').textContent=diaInfo(picked)}
-const LIVE={R:'estop',H:'hold',S:'start',P:'probe',X:'limx',Y:'limy',Z:'limz'};
-function livePins(p){for(const c in LIVE)$('d_'+LIVE[c]).classList.toggle('live',p.includes(c))}
+const LIVE={R:'estop',H:'hold',S:'start',P:'probe',X:'limx',Y:'limy',Z:'limz',A:'lima',B:'limb',C:'limc'};
+function livePins(p){for(const c in LIVE)$('d_'+LIVE[c])?.classList.toggle('live',p.includes(c))}
 
 const n=v=>String(+Number(v).toFixed(5));
-function fillForm(m){const s={...DEF,...m},b=(v,i)=>!!(Number(v)>>i&1);
+function fillForm(m,keep){
+  // $338 cho biết các trục đang có driver, nên suy ra được số trục máy dùng
+  if(!keep){const u=ALL.length>3&&Number(m[338])?Math.min(ALL.length,Math.max(3,32-Math.clz32(Number(m[338])))):ALL.length;if(u!=AX.length){AX=[...ALL.slice(0,u)];build()}}
+  const s={...DEF,...m},b=(v,i)=>!!(Number(v)>>i&1);
   ['estop','hold','start'].forEach((k,i)=>$(k).value=b(s[14],i)?'no':'nc');$('probe').value=b(s[6],0)?'no':'nc';
   AX.forEach((a,i)=>{$('lim'+i).value=b(s[5],i)?'no':'nc';$('hd'+i).value=b(s[23],i)?'-':'+';$('inv'+i).checked=b(s[3],i);
-    $('drive'+i).value='';$('mm'+i).value='';$('mm'+i).disabled=true;$('steps'+i).value=n(s[100+i]);$('rate'+i).value=n(s[110+i]);$('acc'+i).value=n(s[120+i]);$('travel'+i).value=n(s[130+i]);$('cur'+i).value=n(s[140+i]);$('micro'+i).value=n(s[150+i])});
+    $('drive'+i).value='';$('mm'+i).value='';$('mm'+i).disabled=true;$('steps'+i).value=n(s[100+i]);$('rate'+i).value=n(s[110+i]);$('acc'+i).value=n(s[120+i]);$('travel'+i).value=n(s[130+i]);$('cur'+i).value=n(s[140+i]);$('micro'+i).value=n(s[150+i]);if(isRot(i))$('hr'+i).checked=[...ALL].some((x,k)=>Number(s[44+k])>>i&1)});
+  if($('rt0')){[0,1,2,3,4,6,7].forEach(i=>$('rt'+i).value=n(s[640+i]));$('rr0').checked=b(s[645],0);$('rr1').checked=b(s[645],1)}
   $('rpmMax').value=n(s[30]);$('rpmMin').value=n(s[31]);[33,34,35,36].forEach((k,i)=>$('pwm'+i).value=n(s[k]));$('delay').value=n(s[394]);
   $('sp').value=SP.esc[1].every((v,i)=>same(v,s[33+i]))?'esc':SP.dc[1].every((v,i)=>same(v,s[33+i]))?'dc':'custom';
   $('enLow').checked=b(s[16],0);$('dirLow').checked=b(s[16],1);
   $('homingOn').checked=b(s[22],0);$('hard').checked=b(s[21],0);$('soft').checked=!!Number(s[20]);$('homeFeed').value=n(s[24]);$('homeSeek').value=n(s[25]);$('pull').value=n(s[27]);
   refresh()}
 const v=id=>$(id).value===''?'':Number($(id).value);
-function readForm(){return{estop:$('estop').value,hold:$('hold').value,start:$('start').value,probe:$('probe').value,lim:AX.map((a,i)=>$('lim'+i).value),homeDir:AX.map((a,i)=>$('hd'+i).value),
+function readForm(){return{homeRot:AX.slice(3).map((a,i)=>$('hr'+(i+3)).checked),rt:$('rt0')?[v('rt0'),v('rt1'),v('rt2'),v('rt3'),v('rt4'),($('rr0').checked?1:0)|($('rr1').checked?2:0),v('rt6'),v('rt7')]:null,estop:$('estop').value,hold:$('hold').value,start:$('start').value,probe:$('probe').value,lim:AX.map((a,i)=>$('lim'+i).value),homeDir:AX.map((a,i)=>$('hd'+i).value),
   axes:AX.map((a,i)=>({inv:$('inv'+i).checked,steps:v('steps'+i),rate:v('rate'+i),acc:v('acc'+i),travel:v('travel'+i),cur:v('cur'+i),micro:v('micro'+i)})),
   sp:$('sp').value,rpmMax:v('rpmMax'),rpmMin:v('rpmMin'),pwm:[0,1,2,3].map(i=>v('pwm'+i)),delay:v('delay'),enLow:$('enLow').checked,dirLow:$('dirLow').checked,
   homing:$('homingOn').checked,hard:$('hard').checked,soft:$('soft').checked,homeFeed:v('homeFeed'),homeSeek:v('homeSeek'),pull:v('pull')}}
@@ -284,7 +363,7 @@ function refresh(){drawDia();
   if(!ids.length)$('diff').innerHTML='<tbody><tr><td>Không có gì thay đổi so với board.</td></tr></tbody>';
   const spCh=!!cur&&ids.some(i=>i>=30&&i<=36||i==16);$('spConfirm').hidden=!spCh;$('spConfirm').style.display=spCh?'block':'none';
   $('write').disabled=busy||!port||!cur||!ids.length||e.length>0||(spCh&&!$('spOff').checked);$('export').disabled=e.length>0;
-  $('backup').disabled=$('reload').disabled=!cur||busy;$('connect').disabled=busy;$('unlock').disabled=$('reset').disabled=busy;$('live').hidden=!port}
+  $('backup').disabled=$('reload').disabled=!cur||busy;$('connect').disabled=busy;$('unlock').disabled=$('reset').disabled=busy;$('live').hidden=!port;$('jogBox').querySelectorAll('.row button:not(#jogStop)').forEach(b=>b.disabled=!port||busy||!$('alSafe').checked);$('jogStop').disabled=!port;$('steps').querySelectorAll('.cap').forEach(b=>b.disabled=!port);$('fw').disabled=!!port||busy;$('use').disabled=busy}
 function say(t,c=''){$('msg').innerHTML='';if(t){const x=document.createElement('div');x.className='note '+c;x.textContent=t;$('msg').append(x)}}
 function log(t){const l=$('log');l.textContent=(l.textContent+t+'\n').slice(-20000);l.scrollTop=l.scrollHeight}
 function save(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
@@ -292,17 +371,17 @@ const stamp=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
 const toText=m=>orderIds(m).map(i=>`$${i}=${m[i]}`).join('\n')+'\n';
 
 /* ---- Kết nối ---- */
-let port=null,reader=null,writer=null,pending=null,buf='',timer=null,lastState='';
+let pos=null,port=null,reader=null,writer=null,pending=null,buf='',timer=null,lastState='';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const send=t=>writer.write(new TextEncoder().encode(t));
 function onLine(l){if(!l)return;const s=parseStatus(l);
-  if(s){lastState=s.state;$('state').textContent=s.state;for(const[c]of PINS)$('pin'+c).classList.toggle('on',s.pins.includes(c));livePins(s.pins);return}
+  if(s){lastState=s.state;pos=s.rtcp?null:s.mpos;$('alPos').textContent=s.rtcp?'RTCP đang bật':AX.map((a,i)=>a+' '+(s.mpos[i]??'?')).join('   ');$('state').textContent=s.state+(s.rtcp?' · RTCP đang bật':'');for(const[c]of PINS)$('pin'+c).classList.toggle('on',s.pins.includes(c));livePins(s.pins);return}
   log(l);if(!pending)return;const e=/^error:(\d+)/.exec(l);if(l==='ok'||e){const p=pending;pending=null;clearTimeout(p.t);e?p.rej(Object.assign(new Error(ERR[e[1]]||'Lỗi '+e[1]),{code:+e[1]})):p.res(p.lines)}else pending.lines.push(l)}
 function command(c,ms=6000){if(pending)return Promise.reject(new Error('Đang chờ lệnh trước'));return new Promise((res,rej)=>{pending={res,rej,lines:[]};pending.t=setTimeout(()=>{pending=null;rej(new Error('Board không trả lời'))},ms);log('> '+c);send(c+'\n').catch(e=>{if(pending){clearTimeout(pending.t);pending=null}rej(e)})})}
 async function readLoop(p){const dec=new TextDecoder();try{reader=p.readable.getReader();for(;;){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const a=buf.split(/\r?\n/);buf=a.pop();a.forEach(x=>onLine(x.trim()))}}catch(e){log('Mất kết nối: '+e.message)}finally{try{reader.releaseLock()}catch{}if(port===p)closePort(false)}}
 async function closePort(user=true){const p=port;if(!p)return;port=null;clearInterval(timer);if(pending){clearTimeout(pending.t);pending.rej(new Error('Mất kết nối'));pending=null}
   try{await reader.cancel()}catch{}try{writer.releaseLock()}catch{}try{await p.close()}catch{}
-  cur=null;backedUp=false;boardOk=true;$('connect').textContent='Kết nối board';$('state').textContent='Chưa kết nối';livePins('');if(!user)say('Đã mất kết nối với board.','err');refresh()}
+  cur=null;pos=null;$('alPos').textContent='';backedUp=false;boardOk=true;$('connect').textContent='Kết nối board';$('state').textContent='Chưa kết nối';livePins('');if(!user)say('Đã mất kết nối với board.','err');refresh()}
 async function readBoard(fill){cur=parseSettings((await command('$$')).join('\n'));if(!Object.keys(cur).length){cur=null;throw new Error('Không đọc được cài đặt')}
   if(fill){extra={};dirty=false;fillForm(cur)}else refresh()}
 async function run(f){busy=true;refresh();try{await f()}catch(e){say(e.message+'.','err')}finally{busy=false;refresh()}}
@@ -313,6 +392,8 @@ $('connect').onclick=()=>port?closePort():run(async()=>{
   port=p;writer=p.writable.getWriter();buf='';readLoop(p);try{await p.setSignals({dataTerminalReady:true})}catch{}
   await wait(700);
   try{const info=(await command('$I')).join('\n');if(!/grblHAL/i.test(info))throw new Error('Thiết bị này không phải grblHAL');boardOk=/BOARD:BTT SKR V1\.4/.test(info);
+    const a=(/\[AXS:\d+:([A-Z]+)\]/.exec(info)||[,'XYZ'])[1].slice(0,5),rt=/PLUGIN:RTCP/.test(info);
+    if(a!=ALL||rt!=rtcp){const n=AX.length==ALL.length?a.length:Math.min(AX.length,a.length);rtcp=rt;setAxes(a,n)}
     await readBoard(!dirty)}catch(e){await closePort();throw e}
   $('connect').textContent='Ngắt kết nối';timer=setInterval(()=>{if(port&&!pending&&!busy)send('?').catch(()=>{})},300);
   say(dirty?'Đã kết nối. Biểu mẫu vẫn giữ các giá trị bạn đã nhập. Bấm “Đọc lại từ board” nếu muốn lấy giá trị trên board.':'Đã kết nối và đọc cài đặt từ board.','ok')});
@@ -334,18 +415,97 @@ $('write').onclick=()=>run(async()=>{
   else{extra={};dirty=false;say(`Đã ghi và đọc lại đúng ${Object.keys(d).length} cài đặt. Bấm “Khởi động lại mềm”, rồi kiểm tra tín hiệu ở mục 1. Chờ vài giây trước khi tắt nguồn board.`,'ok')}
   scrollTo(0,0)});
 
-function recalc(i){const mm=v('mm'+i);if(mm>0)$('steps'+i).value=calcSteps(v('rev'+i),v('micro'+i),mm)}
-AX.forEach((a,i)=>{
-  $('drive'+i).addEventListener('change',()=>{const d=DRIVES.find(x=>x[0]==$('drive'+i).value);$('mm'+i).disabled=d[0]!='mm';$('mm'+i).value=d[2]||'';recalc(i)});
-  for(const k of['mm','rev','micro'])$(k+i).addEventListener('input',()=>recalc(i));
-  $('steps'+i).addEventListener('input',()=>{$('drive'+i).value='';$('mm'+i).value='';$('mm'+i).disabled=true})});
+function recalc(i){const mm=v('mm'+i);if(mm>0)$('steps'+i).value=(isRot(i)?calcRot:calcSteps)(v('rev'+i),v('micro'+i),mm)}
 $('sp').addEventListener('change',()=>{const p=SP[$('sp').value][1];if(p)p.forEach((x,i)=>$('pwm'+i).value=x)});
 $('calBtn').onclick=()=>{const i=$('calAxis').value,c=v('calCmd'),m=v('calMeas');if(!(c>0&&m>0))return say('Nhập cả hai quãng đường, lớn hơn 0.','err');
-  $('steps'+i).value=+(v('steps'+i)*c/m).toFixed(5);$('drive'+i).value='';$('mm'+i).value='';$('mm'+i).disabled=true;$('calMeas').value='';dirty=true;say(`Bước/mm mới của trục ${AX[i]}: ${$('steps'+i).value}. Nhớ ghi vào board.`,'ok');refresh()};
-document.querySelector('main').addEventListener('input',e=>{if(!/^(cal|import|spOff)/.test(e.target.id))dirty=true;setTimeout(refresh)});
+  $('steps'+i).value=+(v('steps'+i)*c/m).toFixed(5);$('drive'+i).value='';$('mm'+i).value='';$('mm'+i).disabled=true;$('calMeas').value='';dirty=true;say(`${isRot(i)?'Bước/độ':'Bước/mm'} mới của trục ${AX[i]}: ${$('steps'+i).value}. Nhớ ghi vào board.`,'ok');refresh()};
+$('fw').onchange=()=>{const a=$('fw').value;rtcp=a.length==5;setAxes(a,a.length)};
+$('use').onchange=()=>{dirty=dirty||!!port;setAxes(ALL,+$('use').value)};
+document.querySelector('main').addEventListener('input',e=>{if(!/^(cal|import|spOff|al|fw$|use$)/.test(e.target.id))dirty=true;setTimeout(refresh)});
 if(navigator.serial)navigator.serial.addEventListener('disconnect',e=>{if(e.target===port)closePort(false)});
 else say('Trình duyệt này không hỗ trợ cổng COM. Mở file bằng Chrome hoặc Edge để kết nối, hoặc điền biểu mẫu rồi tải file lệnh.');
-fillForm({});
+/* ---- Căn chỉnh cơ khí ---- */
+const DEG=180/Math.PI;
+const AL={ // Công thức thuần, đơn vị mm và độ
+  avg:(d1,d2,L)=>(d1+d2)/2/L,
+  // Độ lệch trục A so với X từ hai lần rà cùng một thanh, lần sau A tăng 90°
+  barA:(y0,z0,y1,z1,L)=>{const u=(y1+z0)/L,w=(z1-y0)/L;return[(u-w)/2,(u+w)/2]},
+  // Tâm xoay từ một điểm đo ở hai góc
+  center:(y0,z0,y1,z1,deg)=>{const k=1/Math.tan(deg/DEG/2)/2;return[(y0+y1)/2-(z1-z0)*k,(z0+z1)/2+(y1-y0)*k]}};
+const F3=x=>(Math.abs(x)<5e-4?0:x).toFixed(3),per=x=>`${F3(Math.abs(x)*100)} mm trên 100 mm (${F3(Math.abs(Math.atan(x)*DEG))}°)`;
+const fig=(h,b,label)=>`<svg class="fig" viewBox="0 0 560 ${h}" role="img" aria-label="${label}"><defs><marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" class="t"/></marker></defs>${b}</svg>`;
+const ft=(x,y,t,a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}">${t}</text>`,arr=d=>`<path class="a" marker-end="url(#arw)" d="${d}"/>`;
+const ind=(x,y,dx,dy)=>`<path class="a" d="M${x} ${y}L${x+dx*18} ${y+dy*18}"/><circle class="m" cx="${x+dx*31}" cy="${y+dy*31}" r="13"/><path class="a" d="M${x+dx*31} ${y+dy*31}l6 -7"/>`;
+const inp=(id,label,val='')=>`<label><span>${label}</span><input id="al_${id}" type="number" step="any" value="${val}"></label>`;
+const calc=(name,fields,cap='',apply='')=>`<div class="grid">${fields}</div><div class="row">${cap}<button data-calc="${name}">Tính</button>${apply?`<button data-apply="${name}" disabled>${apply}</button>`:''}</div><div class="res" id="res_${name}" aria-live="polite"></div>`;
+const capBtn=(ids,label)=>`<button class="cap" data-cap="${ids}">${label}</button>`;
+const goal=t=>`<div class="goal">Mục tiêu: ${t}</div>`,ol=a=>`<ol>${a.map(x=>`<li>${x}</li>`).join('')}</ol>`,ul=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+let applyVal={};
+function alignSteps(){const n=AX.length,T=ALL[4],AC=T=='C',face=AC?'A ở góc 0':'A ở +90° so với góc 0',L=[];
+  L.push(['prep','Chuẩn bị dụng cụ và quy ước',ul(['Đồng hồ so 0.01 mm và đế từ. Tốt nhất là đồng hồ so chân gập.','Ke vuông chính xác, một thanh thẳng có mặt vuông dài 100 mm trở lên'+(n>3?' kẹp được lên bàn xoay':'')+'.','Một trục tròn thẳng (phôi mài, hoặc chuôi dao carbide dài) để gá vào spindle.','Căn lá hoặc lá đồng mỏng nhiều cỡ, cờ lê lực, bút đánh dấu.'])+
+    '<h3>Quy ước dùng trong mọi bước</h3>'+ul(['X, Y, Z là trục của máy, không phụ thuộc hướng đặt máy. Z luôn song song với dao, chiều + là dao rời xa phôi. Máy có spindle nằm ngang thì Z nằm ngang.','Số đo ghi <b>dương khi bề mặt lệch về chiều + của trục đang đo</b>. Nếu đồng hồ quay ngược quy ước này, đổi dấu trước khi nhập.','Trước mỗi lần đọc, luôn tiến đến vị trí đo từ cùng một phía để loại độ rơ.','Các mức mục tiêu bên dưới là gợi ý cho máy tự lắp cỡ nhỏ. Hãy siết chặt hơn nếu chi tiết của bạn cần.'])]);
+  L.push(['frame','Khung, ray trượt và vít me',ol(['Đặt máy trên mặt phẳng cứng, kê để không chân nào bị hở. Siết ốc khung theo đường chéo.','Tắt nguồn, tháo khớp nối motor. Đẩy từng trục bằng tay hết hành trình: lực phải đều, không có chỗ nặng.','Nếu có chỗ nặng: cố định một ray làm chuẩn, nới ray còn lại. Rà ray thứ hai bằng đồng hồ so gắn trên con trượt của ray chuẩn, siết dần từng ốc từ một đầu đến đầu kia.','Đưa bàn trượt sát đầu có gối đỡ vít me, nới ốc gối đỡ và đai ốc cho chúng tự vào tâm rồi siết lại. Làm tiếp ở đầu kia.','Lắp lại khớp nối. Motor và vít me phải đồng tâm, ốc hãm siết vào mặt vát của trục.'])+goal('ray song song trong 0.02 mm, đẩy tay nhẹ đều trên toàn hành trình.')]);
+  L.push(['lash','Độ rơ (backlash)',ol(['Gắn đồng hồ so chạm vào bàn trượt, theo đúng phương của trục cần đo.','Chạy trục theo chiều + 1 mm, đặt đồng hồ về 0.','Chạy thêm +0.1 mm rồi chạy lại −0.1 mm. Số đồng hồ còn lệch khỏi 0 chính là độ rơ.','Lặp lại ở giữa và hai đầu hành trình.'].concat(n>3?['Trục xoay: chạm đồng hồ vào một điểm cách tâm xoay R, đo theo phương tiếp tuyến, làm giống trên với ±1°. Tính ra góc ở dưới.']:[]))+
+    '<h3>Cách sửa</h3>'+ul(['Vít me T8: dùng đai ốc chống rơ. Vít me bi: chỉnh đai ốc đôi hoặc ép trước gối đỡ.','Đai: tăng độ căng, kiểm tra ốc hãm puly.','Bánh răng hoặc trục vít: chỉnh khoảng cách hai trục cho khít mà vẫn quay êm cả vòng.','Firmware này không bù độ rơ, nên phải sửa bằng cơ khí.'])+
+    goal('trục thẳng dưới 0.02 mm'+(n>3?', trục xoay dưới 0.02° (0.035 mm ở bán kính 100 mm)':'')+'.')+(n>3?calc('lash',inp('ld','Độ rơ đo được (mm)')+inp('lr','Bán kính R (mm)')):'')]);
+  L.push(['steps','Bước/mm'+(n>3?' và bước/độ':''),ol(['Trục thẳng: cho chạy quãng dài nhất có thể đo được, đo bằng thước kẹp hoặc đồng hồ so với căn mẫu.'].concat(n>3?['Trục xoay: tính theo tỉ số truyền. Kiểm tra bằng cách đánh dấu, xoay đủ 360° (hoặc 90° với trục A, so bằng ke vuông) rồi xem dấu có trùng lại không.']:[],['Nhập kết quả vào phần “Hiệu chỉnh bước/mm” ở mục 2, ghi vào board rồi đo lại.']))+goal('sai số dưới 0.05 mm trên 100 mm'+(n>3?', trục xoay về đúng dấu sau 360°':'')+'.')]);
+  L.push(['square','Vuông góc giữa X, Y và Z',fig(170,`<path class="m" d="M60 140H250V120H84V20H60Z"/>${ind(84,40,1,0)}${ind(84,100,1,0)}${arr('M150 100V40')}${ft(172,74,'chạy trục thứ hai','start')}${arr('M290 155H420')}${ft(355,145,'trục chuẩn')}${ft(155,160,'cạnh chuẩn đã rà về 0')}`,'Rà cạnh ke vuông bằng đồng hồ so')+
+    ol(['Làm lần lượt ba cặp: X–Y, X–Z, Y–Z. Trong mỗi cặp, chọn một trục làm chuẩn.','Kẹp ke vuông, chạy trục chuẩn và rà một cạnh ke, chỉnh ke đến khi đồng hồ đứng yên.','Rà cạnh còn lại bằng cách chạy trục thứ hai một đoạn L. Ghi lượng thay đổi của đồng hồ là d1.','<b>Lật ke sang phía đối xứng</b>, rà lại cạnh chuẩn, đo lần nữa được d2. Cách này loại được sai số của bản thân ke.','Nhập vào đây. Sửa bằng cách nới ốc trục thứ hai, xoay hoặc chêm căn, rồi đo lại.'])+goal('dưới 0.02 mm trên 100 mm cho cả ba cặp.')+calc('square',inp('s1','d1 (mm)')+inp('s2','d2 sau khi lật ke (mm)')+inp('sl','Quãng rà L (mm)',100)+inp('sb','Khoảng cách hai ốc để chêm (mm)',100))]);
+  L.push(['spindle','Spindle: độ đảo và song song trục Z',fig(170,`<rect class="m" x="60" y="15" width="90" height="50" rx="4"/><rect class="m" x="96" y="65" width="18" height="95"/>${ft(105,45,'Spindle')}${ind(114,80,1,0)}${ind(114,145,1,0)}${arr('M190 85V143')}${ft(205,118,'chạy Z một đoạn L','start')}${arr('M360 112A30 14 0 1 0 420 112')}${ft(390,150,'xoay spindle 180° rồi đo lại')}`,'Rà trục chuẩn gá trong spindle')+
+    ol(['Lau sạch lỗ côn, collet và trục chuẩn, gá trục chuẩn vào spindle.','<b>Độ đảo:</b> chạm đồng hồ sát collet, xoay spindle bằng tay một vòng, đọc chênh lệch lớn nhất. Nếu lớn, thử collet khác hoặc vệ sinh lại trước khi chỉnh tiếp.','<b>Song song:</b> gắn đồng hồ vào bàn máy, đo theo phương X trên trục chuẩn. Chạy Z đoạn L, ghi lượng thay đổi.','Xoay spindle 180°, đo lại đúng đoạn đó. Trung bình hai lần loại được độ cong và độ đảo của trục chuẩn.','Lặp lại với đồng hồ theo phương Y. Chêm căn dưới gá spindle để sửa.'])+goal('độ đảo dưới 0.02 mm, song song dưới 0.02 mm trên 100 mm theo cả X và Y.')+calc('tram',inp('t1','Thay đổi khi spindle ở 0° (mm)')+inp('t2','Thay đổi khi spindle ở 180° (mm)')+inp('tl','Quãng chạy L (mm)',60)+inp('tb','Khoảng cách hai ốc gá spindle (mm)',60))]);
+  if(n>3)L.push(['axisA','Trục A song song với trục X',fig(150,`<path class="d" d="M20 110H270M300 110H540"/><rect class="m" x="50" y="82" width="190" height="16"/>${ft(145,75,'thanh thẳng, góc A thứ nhất')}<rect class="m" x="330" y="82" width="190" height="16"/>${ft(425,75,'sau khi A tăng 90°')}${arr('M60 130H230')}${arr('M340 130H510')}${ft(145,147,'chạy X một đoạn L')}${ft(285,30,'đo cả hai phương Y và Z ở mỗi góc')}`,'Rà thanh thẳng ở hai góc của trục A')+
+    '<p>RTCP coi trục A song song tuyệt đối với X. Firmware không bù được độ lệch này, nên phải chỉnh bằng cơ khí.</p>'+
+    ol(['Kẹp chắc thanh thẳng lên bàn xoay, chiều dài nằm dọc theo X. Không cần thẳng hoàn toàn, vì công thức đã loại sai số kẹp.','Gắn đồng hồ vào spindle (spindle không quay). Ở góc A thứ nhất, chạy X theo chiều + một đoạn L: rà mặt hướng về Y ghi Y1, rà mặt hướng về Z ghi Z1.','Xoay A <b>tăng đúng 90°</b> (theo quy tắc bàn tay phải), không động vào bàn trên và thanh thẳng. Rà lại cùng đoạn, ghi Y2 và Z2. Hai mặt của thanh lúc này đã đổi vai trò cho nhau.','Nhập vào đây. Chêm hoặc dịch gối đỡ trục A theo hướng được chỉ ra, siết lại rồi đo lại.'])+goal('dưới 0.02 mm trên 100 mm theo cả Y và Z.')+calc('axisA',inp('y1','Y1 (mm)')+inp('z1','Z1 (mm)')+inp('y2','Y2 (mm)')+inp('z2','Z2 (mm)')+inp('al','Quãng rà L (mm)',100))]);
+  if(n==5){
+    L.push(['table',`Bàn xoay ${T}: độ đảo và hướng trục`,fig(170,`<rect class="m" x="70" y="100" width="200" height="16"/><rect class="m" x="155" y="116" width="30" height="34"/><path class="d" d="M170 60V160"/>${ind(90,100,0,-1)}${ind(250,100,0,-1)}${ft(90,40,'Z(−)')}${ft(250,40,'Z(+)')}${arr('M330 100A40 16 0 1 0 420 100')}${ft(375,75,`xoay ${T} 180°`)}${ft(375,140,'đo cùng một điểm trên mặt bàn')}`,'Đo cùng một điểm của bàn ở hai phía đối diện')+
+      ol([`Xoay A cho mặt bàn ${T} hướng về phía dao (${face}).`,`<b>Độ đảo mặt bàn:</b> chạm đồng hồ gần mép bàn, xoay ${T} đủ một vòng. Chênh lệch lớn thì chêm dưới mặt bàn hoặc phay phẳng lại sau khi căn xong.`,`<b>Hướng trục:</b> đánh dấu một điểm gần mép bàn. Đưa điểm đó sang phía +X so với tâm bàn, chạm đồng hồ và ghi Z(+X).`,`Xoay ${T} 180°, chạy X một đoạn D để đồng hồ chạm lại <b>đúng điểm đó</b> ở phía −X, ghi Z(−X). Không dịch Z giữa hai lần đọc.`,'Làm tương tự theo phương Y để được Z(+Y) và Z(−Y).',`Sai lệch theo X phải sửa bằng cách chêm gối đỡ trục ${T} trên bàn nghiêng. Sai lệch theo Y chỉ là góc A, sửa bằng cài đặt góc 0 ở bước sau.`])+goal('độ đảo mặt bàn dưới 0.02 mm, lệch theo X dưới 0.02 mm trên 100 mm.')+calc('table',inp('xp','Z(+X) (mm)')+inp('xm','Z(−X) (mm)')+inp('td','Khoảng cách D (mm)',80))]);
+    L.push(['zero',`Góc 0 của trục A và ${T}`,ol(['Homing (nếu trục A có công tắc). Nếu trục A không có công tắc, phải đưa bàn về đúng một vị trí mỗi lần trước khi bật nguồn, vì board coi đó là 0.',`Để mặt bàn ${T} hướng về phía dao. Đo Z(+Y) và Z(−Y) theo cách ở bước trên, bấm “Lấy vị trí A” hoặc đọc MPos của A.`,'Bấm Tính, rồi Điền vào mục RTCP. Ghi vào board, đưa A về góc vừa tính và đo lại: hai số phải bằng nhau.',`<b>Góc 0 của ${T}:</b> rà rãnh chữ T hoặc cạnh đồ gá dọc theo X đến khi đồng hồ đứng yên, rồi nhập MPos của ${T} vào ô “MPos của ${T} khi ở góc 0”.`])+goal('Z(+Y) và Z(−Y) chênh dưới 0.02 mm trên 100 mm.')+calc('zero',inp('yp','Z(+Y) (mm)')+inp('ym','Z(−Y) (mm)')+inp('zd','Khoảng cách D theo Y (mm)',80)+inp('za','MPos của A lúc đo (độ)'),capBtn('za:3','Lấy vị trí A'),'Điền vào mục RTCP')]);
+    L.push(['centerA','Tâm trục A',fig(180,`<circle class="d" cx="150" cy="100" r="70"/><circle class="t" cx="150" cy="100" r="4"/>${ft(150,122,'tâm A')}<circle class="t" cx="220" cy="100" r="5"/>${ft(232,104,'điểm đo, góc thứ nhất','start')}<circle class="t" cx="150" cy="30" r="5"/>${ft(162,26,'cùng điểm, góc thứ hai','start')}${arr('M212 68A70 70 0 0 0 184 39')}`,'Một điểm đo ở hai góc của trục A')+
+      '<p>Phải homing trước và tắt RTCP (<code>M850</code>). Mọi tọa độ là MPos của máy.</p>'+
+      ol(['Gá một mũi nhọn hoặc dao chuẩn vào spindle, dùng nó cho cả bước này và bước sau. Đây là dao có bù chiều dài bằng 0.','Chọn một điểm nhỏ, rõ trên bàn, càng xa tâm A càng tốt. Chạm mũi dao vào điểm đó, bấm “Lấy vị trí 1”.','Lùi dao ra. Xoay A đi 60–90°, chỉ xoay A. Chạm lại đúng điểm đó, bấm “Lấy vị trí 2”.','Bấm Tính. Lặp lại với một điểm khác hoặc góc khác: kết quả phải khớp nhau.'])+goal('hai lần đo khác điểm cho kết quả lệch nhau dưới 0.03 mm.')+
+      calc('centerA',inp('cy0','Y vị trí 1')+inp('cz0','Z vị trí 1')+inp('ca0','A vị trí 1 (độ)')+inp('cy1','Y vị trí 2')+inp('cz1','Z vị trí 2')+inp('ca1','A vị trí 2 (độ)'),capBtn('cy0:1,cz0:2,ca0:3','Lấy vị trí 1')+capBtn('cy1:1,cz1:2,ca1:3','Lấy vị trí 2'),'Điền vào mục RTCP')]);
+    L.push(['centerT',`Tâm bàn xoay ${T}`,ol([`Làm sau khi đã có góc 0 và tâm trục A. Đưa A sao cho ${face}, mặt bàn hướng về phía dao.`,'Dùng đúng dao chuẩn ở bước trước, chạm một điểm nhỏ gần mép bàn, bấm “Lấy vị trí 1”.',`Xoay ${T} đúng 180°, chỉ xoay ${T}. Chạm lại điểm đó, bấm “Lấy vị trí 2”.`,'Bấm Tính, điền vào mục RTCP rồi ghi vào board ở mục 5.'])+`<p>Trục ${T} không cần cắt qua trục A: độ lệch giữa hai trục đã được tính trong bốn giá trị tâm xoay.</p>`+
+      goal('đo lại bằng điểm khác, kết quả lệch dưới 0.03 mm.')+calc('centerT',inp('tx0','X vị trí 1')+inp('ty0','Y vị trí 1')+inp('tx1','X vị trí 2')+inp('ty1','Y vị trí 2'),capBtn('tx0:0,ty0:1','Lấy vị trí 1')+capBtn('tx1:0,ty1:1','Lấy vị trí 2'),'Điền vào mục RTCP')]);
+    L.push(['rtcp','Kiểm tra bằng RTCP',ol([`Ghi các giá trị vào board. Homing, đưa A và ${T} về góc 0, đưa mũi dao chuẩn đến cách một điểm nhọn trên bàn khoảng 5 mm.`,'Dùng phần mềm điều khiển máy gửi <code>M851</code>, rồi <code>G91 G1 G94 A5 F100</code>. Khoảng cách giữa hai mũi phải gần như không đổi.',`Đạt thì tăng góc dần, sau đó thử ${T} ở 90°, 180°, 270°, rồi cả hai trục cùng lúc. Gửi <code>G90</code> và <code>M850</code> khi xong.`,'Đo chính xác hơn: gá viên bi chuẩn lên bàn, chạm đồng hồ vào đỉnh bi rồi lặp lại.'])+
+      '<h3>Đọc kết quả</h3><div class="scroll"><table><tr><th>Hiện tượng</th><th>Xem lại</th></tr>'+[['Lệch lớn ngay từ góc nhỏ, dao đi ngược chiều bàn','Chiều quay: <code>$3</code> hoặc ô “ngược quy tắc bàn tay phải”'],['Lệch theo Y, Z, tăng dần khi xoay A','Tâm trục A, hoặc chiều dài dao'],[`Lệch vẽ thành vòng tròn khi xoay ${T}`,`Tâm bàn ${T}`],['Lệch theo X khi xoay A','Trục A chưa song song X'],[`Đúng khi A = 0 nhưng sai khi xoay cả hai`,`Góc 0 của A, hoặc trục ${T} chưa vuông góc trục A`],['Kết quả mỗi lần một khác','Độ rơ, ốc lỏng, mất bước']].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')+'</table></div>'+goal('lệch dưới 0.05 mm ở mọi góc dùng để gia công.')]);
+  }
+  L.push(['final','Kiểm tra cuối và chạy thử',ol(['Siết lại toàn bộ ốc, dùng keo khóa ren mức vừa cho ốc rung. Đánh dấu ốc bằng bút để dễ thấy khi bị xoay.','Chạy không tải khoảng 30 phút, rồi đo lại độ vuông góc và độ rơ.','Sao lưu cài đặt bằng nút ở mục 5.','Phay thử trên vật liệu mềm: một hình vuông và một hình tròn. Hai đường chéo hình vuông bằng nhau là X–Y vuông góc, đo kích thước để kiểm tra bước/mm.'].concat(n==5?['Phay thử một mặt ở A = 0, rồi phay mặt kề ở góc khác. Bậc giữa hai mặt cho biết sai số tâm xoay còn lại.']:[]))+'<p>Phải đo lại góc 0 và tâm xoay mỗi khi va chạm, tháo trục, hoặc dời công tắc homing.</p>']);
+  return L}
+function alignDone(){try{return JSON.parse(localStorage.getItem('skr14-align')||'{}')}catch{return{}}}
+function buildAlign(){applyVal={};const old={},open=new Set;$('steps').querySelectorAll('input[id^=al_]').forEach(e=>old[e.id]=e.value);$('steps').querySelectorAll('details[open]').forEach(e=>open.add(e.dataset.step));const done=alignDone();
+  $('steps').innerHTML=alignSteps().map(([k,t,b],i)=>`<details class="step${done[k]?' ok':''}" data-step="${k}"${open.has(k)?' open':''}><summary>6.${i+1} ${t}</summary>${b}<label><input type="checkbox" id="alok_${k}"${done[k]?' checked':''}>Đã đạt</label></details>`).join('');
+  for(const id in old)if($(id))$(id).value=old[id];
+  $('jogBtns').innerHTML=AX.map((a,i)=>`<button data-jog="${i},-1">${a} −</button><button data-jog="${i},1">${a} +</button>`).join('')}
+const CALC={
+  lash:g=>`Tương đương ${F3(Math.atan(g('ld')/g('lr'))*DEG)}°.`,
+  square:g=>{const e=AL.avg(g('s1'),g('s2'),g('sl'));return`Lệch vuông góc ${per(e)}. Chêm khoảng ${F3(Math.abs(e)*g('sb'))} mm ở một đầu ốc.`},
+  tram:g=>{const e=AL.avg(g('t1'),g('t2'),g('tl'));return`Spindle lệch ${per(e)}. Chêm khoảng ${F3(Math.abs(e)*g('tb'))} mm ở một đầu gá.`},
+  axisA:g=>{const[ey,ez]=AL.barA(g('y1'),g('z1'),g('y2'),g('z2'),g('al'));return`Đầu +X của trục A lệch về ${ey<0?'−':'+'}Y ${per(ey)}, và về ${ez<0?'−':'+'}Z ${per(ez)}. Dịch đầu đó theo chiều ngược lại.`},
+  table:g=>{const e=-(g('xp')-g('xm'))/g('td');return`Trục bàn nghiêng về ${e<0?'−':'+'}X ${per(e)}. Chỉnh cho trục nghiêng theo chiều ngược lại.`},
+  zero:g=>{const t=Math.atan((g('yp')-g('ym'))/g('zd'))*DEG,sg=$('rr0').checked?-1:1,m=g('za')-sg*t,z=ALL[4]=='C'?m:m-sg*90;applyVal.zero={rt6:z};return`Mặt bàn đang nghiêng ${F3(t)}°. Mặt bàn vuông góc với dao khi MPos của A = ${F3(m)}. Góc 0 của A: ${F3(z)}.`},
+  centerA:g=>{const d=(g('ca1')-g('ca0'))*($('rr0').checked?-1:1);if(Math.abs(d)<20||Math.abs(d)>180)throw new Error('Hai góc A phải cách nhau từ 20° đến 180°');const[y,z]=AL.center(g('cy0'),g('cz0'),g('cy1'),g('cz1'),d);applyVal.centerA={rt0:y,rt1:z};return`Tâm trục A: Y ${F3(y)}, Z ${F3(z)}.`},
+  centerT:g=>{const x=(g('tx0')+g('tx1'))/2,y=(g('ty0')+g('ty1'))/2,AC=ALL[4]=='C';if(!AC&&($('rt0').value===''||$('rt1').value===''||(!v('rt0')&&!v('rt1'))))throw new Error('Cần có tâm trục A trước');const o=AC?y:v('rt0')+v('rt1')-y;applyVal.centerT={rt2:x,rt3:o};return`Tâm bàn ${ALL[4]}: X ${F3(x)}, ${AC?'Y':'Z (khi A ở góc 0)'} ${F3(o)}.`}};
+const DIV=['lr','sl','tl','al','td','zd'];
+$('steps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.calc){const k=b.dataset.calc,out=$('res_'+k),ap=$('steps').querySelector(`[data-apply=${k}]`);delete applyVal[k];
+    try{out.textContent=CALC[k](id=>{const x=$('al_'+id).value;if(x==='')throw new Error('Nhập đủ các số đo');if(DIV.includes(id)&&!(+x>0))throw new Error('Chiều dài phải lớn hơn 0');return+x})}catch(err){out.textContent=err.message+'.'}
+    if(ap)ap.disabled=!applyVal[k]}
+  else if(b.dataset.apply){const a=applyVal[b.dataset.apply];if(!a)return;for(const id in a)$(id).value=+a[id].toFixed(3);dirty=true;$('res_'+b.dataset.apply).textContent+=' Đã điền vào mục RTCP, nhớ ghi vào board ở mục 5.';b.disabled=true;refresh()}
+  else if(b.dataset.cap){const s=b.closest('details'),k=s.querySelector('[data-calc]').dataset.calc;
+    if(!pos||!pos.length||lastState!='Idle'){$('res_'+k).textContent='Chỉ lấy được vị trí khi máy đứng yên (Idle), RTCP đang tắt và board báo MPos.';return}
+    b.dataset.cap.split(',').forEach(x=>{const[id,i]=x.split(':');$('al_'+id).value=pos[i]});delete applyVal[k];s.querySelector('[data-apply]').disabled=true;$('res_'+k).textContent='Đã lấy vị trí.'}});
+$('steps').addEventListener('input',e=>{const s=e.target.closest('details');if(!s)return;
+  if(/^alok_/.test(e.target.id)){s.classList.toggle('ok',e.target.checked);const d=alignDone();d[s.dataset.step]=e.target.checked;try{localStorage.setItem('skr14-align',JSON.stringify(d))}catch{}}
+  else{const b=s.querySelector('[data-apply]');if(b){b.disabled=true;delete applyVal[b.dataset.apply]}}});
+$('jogBtns').onclick=e=>{const b=e.target.closest('button');if(!b)return;const[i,d]=b.dataset.jog.split(',').map(Number),f=v('alFeed');run(async()=>{
+  if(!(f>0&&f<=1000))throw new Error('Tốc độ phải từ 1 đến 1000');if(!/^(Idle|Jog)/.test(lastState))throw new Error('Chỉ di chuyển được khi máy ở trạng thái Idle');
+  await command(`$J=G91G21${AX[i]}${d<0?'-':''}${$('alStep').value}F${f}`)})};
+$('jogHome').onclick=()=>run(async()=>{await command('$H',180000);say('Homing xong.','ok')});
+// Byte thô: 0x85 hủy jog, các trường hợp khác phải reset
+$('jogStop').onclick=()=>{if(!writer||!port)return;const homing=!!pending;writer.write(new Uint8Array([homing||!/^(Idle|Jog)/.test(lastState)?0x18:0x85])).catch(()=>{});if(pending){const p=pending;pending=null;clearTimeout(p.t);p.rej(new Error('Đã dừng'))}};
+$('alSafe').addEventListener('change',()=>refresh());
+
+build();fillForm({});
 </script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 
 Áp dụng cho cấu hình build hiện tại trong `src/my_machine.h`:
 
-- `BOARD_BTT_SKR_14_TURBO`, 3 trục X/Y/Z
+- `BOARD_BTT_SKR_14_TURBO`, 3 trục X/Y/Z (máy 4–5 trục xem [mục 9](#9-máy-4-trục-và-5-trục))
 - `TRINAMIC_ENABLE 2209` (TMC2209 chế độ UART)
 - `USB_SERIAL_CDC 1`, spindle PWM mặc định, không bật thẻ SD
 
@@ -25,6 +25,8 @@
 | Công tắc hành trình X | P1.29 | X-STOP |
 | Công tắc hành trình Y | P1.28 | Y-STOP |
 | Công tắc hành trình Z | P1.27 | Z-STOP |
+| Trục A: motor, công tắc | P1.26 (công tắc) | E0, E0DET (chỉ firmware 4–5 trục) |
+| Trục B/C: motor, công tắc | P1.25 (công tắc) | E1, E1DET (chỉ firmware 5 trục) |
 | Probe | P0.10 | Probe |
 | Reset / E-stop | P0.18 | EXP2 chân 6 |
 | Feed hold | P0.16 | EXP2 chân 4 |
@@ -337,7 +339,7 @@ Làm theo thứ tự, chưa gắn dao và giữ tay gần nút tắt nguồn.
 
 | Chữ | Tín hiệu |
 |---|---|
-| `X` `Y` `Z` | Công tắc hành trình |
+| `X` `Y` `Z` (`A` `B` `C`) | Công tắc hành trình |
 | `P` | Probe |
 | `R` | Reset / E-stop |
 | `H` | Feed hold |
@@ -348,7 +350,127 @@ Làm theo thứ tự, chưa gắn dao và giữ tay gần nút tắt nguồn.
 7. Khi công tắc đã đúng, bật giới hạn cứng `$21=1` và homing `$22=1`.
 8. Thử spindle sau cùng. Đo tín hiệu ở `S0`, 50% và 100% tốc độ **trước khi** nối vào driver/biến tần, rồi mới chạy thật từ tốc độ thấp.
 
-## 9. Lỗi thường gặp
+## 9. Máy 4 trục và 5 trục
+
+### Chọn firmware
+
+| File trong `BL_0x4000/` | Trục | RTCP |
+|---|---|---|
+| `Firmware_BED_Neopixel.bin` | X Y Z | – |
+| `Firmware_4truc.bin` | X Y Z A | – |
+| `Firmware_5truc_AB_RTCP.bin` | X Y Z A B | Có |
+| `Firmware_5truc_AC_RTCP.bin` | X Y Z A C | Có |
+
+Chép file cần dùng vào thẻ nhớ và **đổi tên thành `firmware.bin`**. Các file này đã build sẵn trên máy, không có trong git.
+
+> Đổi số trục thì toàn bộ cài đặt `$` trở về mặc định. Dùng công cụ [skr14-config.html](../tools/skr14-config.html) để sao lưu trước và ghi lại sau khi nạp. Đổi giữa A–B và A–C thì cài đặt cũ có thể còn nguyên, nhưng phải nhập lại `$640`–`$647`.
+
+Tự build: trong MCUXpresso, mở Properties → C/C++ Build → Settings → Preprocessor và thêm các symbol sau (không đặt được trong `my_machine.h`):
+
+| Firmware | Symbol |
+|---|---|
+| 4 trục | `N_AXIS=4`, `DEFAULT_PLANNER_BUFFER_BLOCKS=80` |
+| 5 trục A–B | `N_AXIS=5`, `KINEMATICS_API`, `RTCP_ENABLE=1`, `DEFAULT_PLANNER_BUFFER_BLOCKS=60` |
+| 5 trục A–C | Như trên, thêm `AXIS4_LETTER=67` (67 là mã của chữ C) |
+
+Không tăng `$398` (bộ đệm chuyển động) quá 80 trên bản 4 trục và 60 trên bản 5 trục, vì RAM còn lại ít.
+
+### Đấu dây
+
+| Trục | Driver và motor | Công tắc | Bit trong `$3`, `$5`, `$23` |
+|---|---|---|---|
+| A | E0 | E0DET (P1.26) | 8 |
+| B hoặc C | E1 | E1DET (P1.25) | 16 |
+
+- Jumper CS/RX, chân DIAG, cuộn dây motor và công tắc: làm giống các trục X, Y, Z ở mục 4 và 5.
+- Trục xoay không có công tắc: để trống E0DET/E1DET và khai báo như loại NO (`$5` cộng thêm 8 hoặc 16).
+- Bước/độ = số bước motor × vi bước × tỉ số truyền ÷ 360. Ví dụ motor 200 bước, 16 vi bước, hộp số 50:1: 444.444.
+- `$103` A, `$104` B/C là bước/độ. `$113`, `$114` tính bằng độ/phút. `$133`, `$134` là hành trình (độ), đặt `0` nếu bàn xoay không giới hạn.
+- Trục xoay có công tắc gốc: thêm lượt homing, ví dụ `$46=8` cho A, `$47=16` cho B/C.
+
+### A–B và A–C
+
+Cả hai kiểu đều là bàn xoay thứ hai nằm trên bàn nghiêng A. Khác nhau ở chỗ lấy vị trí nào của A làm góc 0:
+
+| Kiểu | Khi A = 0, trục của bàn xoay trên | Mặt bàn khi A = 0 |
+|---|---|---|
+| A–B | song song trục Y | vuông góc với trục Y |
+| A–C | song song trục Z (trục dao) | hướng về phía dao |
+
+Cùng một bộ cơ khí dùng được cả hai kiểu, góc A lệch nhau 90°: A (kiểu A–C) = A (kiểu A–B) − 90°. Muốn đổi thì nạp firmware kia, đặt lại góc 0 của A, và chọn đúng kiểu máy trong post-processor của phần mềm CAM.
+
+### RTCP
+
+RTCP giữ mũi dao đúng điểm trên phôi khi bàn xoay: X, Y, Z tự bù theo góc A và B/C, và tốc độ `F` là tốc độ của mũi dao so với phôi.
+
+| Lệnh | Tác dụng |
+|---|---|
+| `M851` | Bật. Bị từ chối nếu X, Y, Z chưa homing (`error:46`), hoặc chưa nhập tâm xoay hay đang bật parking `$41` (`error:53`) |
+| `M850` | Tắt |
+
+RTCP cũng tự tắt khi reset, khi homing, hoặc khi đổi `$640`–`$647`. Khi đang bật, dòng trạng thái `?` có `|RTCP:1`.
+
+**Cài đặt**, tất cả theo tọa độ máy (`MPos`), đo bằng **một dao chuẩn** khi RTCP tắt và không bù chiều dài dao (`G49`):
+
+| Cài đặt | Ý nghĩa |
+|---|---|
+| `$646` | `MPos` của A khi ở góc 0 (theo bảng A–B/A–C ở trên) |
+| `$647` | `MPos` của B/C khi ở góc 0 |
+| `$640`, `$641` | Tâm trục A theo Y và Z |
+| `$642` | Tâm trục B/C theo X |
+| `$643` | Tâm trục theo Z (kiểu A–B) hoặc theo Y (kiểu A–C), khi A ở góc 0 |
+| `$644` | Góc tối đa của mỗi đoạn nhỏ, mặc định 0.5° |
+| `$645` | Đảo chiều góc: A = 1, B/C = 2 |
+
+Máy mới lắp phải căn chỉnh cơ khí trước khi đo. Mục 6 của công cụ [skr14-config.html](../tools/skr14-config.html) hướng dẫn từng bước và tự tính các giá trị dưới đây.
+
+**Đo tâm trục A:** chọn một điểm nhỏ, cố định trên bàn. Chạm mũi dao chuẩn vào điểm đó khi A ở góc 0, ghi `Y0`, `Z0`. Xoay A thêm đúng +90°, chạm lại điểm đó, ghi `Y1`, `Z1`:
+
+```plain
+$640 = (Y0 + Y1 + Z0 - Z1) / 2
+$641 = (Z0 + Z1 + Y1 - Y0) / 2
+```
+
+Nếu máy chỉ xoay được −90°: `$640 = (Y0 + Y1 - Z0 + Z1) / 2` và `$641 = (Z0 + Z1 + Y0 - Y1) / 2`.
+
+**Đo tâm bàn xoay trên:** xoay bàn cho mặt bàn hướng về phía dao, rà tâm lỗ giữa bàn bằng đồng hồ so.
+
+- Kiểu A–C (A = 0): `$642` = X, `$643` = Y.
+- Kiểu A–B (A = +90°): `$642` = X, `$643` = `$640` + `$641` − Y.
+
+**Kiểm tra chiều góc.** Mặc định theo quy tắc bàn tay phải: ngón cái chỉ theo chiều dương của trục X (với A), Y (với B) hoặc Z (với C), các ngón còn lại chỉ chiều bàn xoay khi góc tăng. Ở kiểu A–B, tăng A từ 0 lên 90° thì mặt bàn phải quay về phía dao. Nếu motor quay ngược, sửa bằng `$3`. Chỉ dùng `$645` khi phần mềm CAM quy ước ngược lại.
+
+**Thử lần đầu**, spindle tắt và tay giữ E-stop:
+
+1. Homing, đưa A và B/C về góc 0, dời mũi dao đến cách một điểm nhọn trên bàn khoảng 5 mm.
+2. `M851`, rồi `G1 G94 A5 F100` (góc tính theo gốc phôi đang dùng), sau đó thử với B/C.
+3. Khoảng cách từ mũi dao đến điểm nhọn phải gần như không đổi. Nếu lệch tăng dần theo góc, kiểm tra chiều quay và tâm xoay. Đạt rồi mới tăng góc.
+
+**Khi chạy chương trình:**
+
+- Đặt gốc phôi X, Y, Z (`G54`) khi A và B/C ở góc 0.
+- Chiều dài mỗi dao phải khai báo bằng bù chiều dài dao so với dao chuẩn, ví dụ `G43.1 Z12.5`. Nếu chỉ dời gốc Z của `G54` khi thay dao, RTCP sẽ tính sai.
+- Chọn post-processor xuất tọa độ mũi dao trên phôi (chế độ TCP/RTCP). Post xuất tọa độ đã bù sẵn thì **không** bật RTCP.
+- Tắt RTCP (`M850`) trước khi thay dao, chạy `G28`, `G30`, `G53`. Khi RTCP đang bật và bàn nghiêng, lệnh Z đi theo hướng của phôi, không phải thẳng theo trục dao.
+- Nên bật giới hạn mềm. Lệnh có đường đi vượt hành trình sẽ bị chặn trước khi máy chạy.
+- Chế độ kiểm tra G-code (`$C`) không kiểm tra hành trình theo RTCP.
+
+> Phần RTCP mới được kiểm tra bằng mô phỏng, chưa chạy trên máy thật.
+
+### Dùng firmware 5 trục cho máy 3 trục
+
+Cách gọn nhất là nạp lại firmware 3 trục. Nếu muốn giữ firmware 5 trục, trong công cụ cấu hình chọn **Số trục máy đang dùng: 3 trục** rồi ghi vào board. Công cụ sẽ đặt:
+
+| Cài đặt | Giá trị | Lý do |
+|---|---|---|
+| `$338` | 7 | Chỉ khởi động driver X, Y, Z. Nếu không, board báo không liên lạc được với driver E0, E1 |
+| `$5` | cộng thêm 24 | E0DET, E1DET để trống không bị coi là đang chạm công tắc |
+| `$44`–`$48` | bỏ A và B/C | Homing không chờ trục không có |
+| `$21` | 5 thay cho 1 | Nếu bật giới hạn cứng thì bỏ qua trục xoay |
+
+Để trống E0, E1, không dùng chữ A, B, C trong G-code và không bật `M851`.
+
+## 10. Lỗi thường gặp
 
 | Hiện tượng | Kiểm tra |
 |---|---|
@@ -360,9 +482,11 @@ Làm theo thứ tự, chưa gắn dao và giữ tay gần nút tắt nguồn.
 | Không có PWM ở Neopixel | Firmware cũ, hoặc jumper `NPWR` sai vị trí |
 | Công tắc báo ngược (nhấn thì tắt, thả thì hiện) | Sai loại NC/NO, đổi bit của trục đó trong `$5` |
 | ESC kêu bíp liên tục, không chạy | `$33`–`$36` chưa đúng, hoặc ESC chưa nhận xung 1 ms lúc khởi động |
+| `M851` báo `error:46` hoặc `error:53` | Chưa homing, hoặc chưa nhập tâm xoay `$640`–`$643` |
+| Bật RTCP mà mũi dao lệch khi xoay | Sai chiều góc, sai tâm xoay, hoặc chưa khai báo chiều dài dao |
 | Spindle/biến tần chạy sai tốc độ | `$30` chưa khớp tốc độ tối đa, module 0–10 V chưa chỉnh |
 
 ## Nguồn tham khảo
 
-- Firmware: `src/boards/btt_skr_1.4_turbo_map.h`, `src/driver.c`, `src/grbl-lpc/pwm_driver.c`, `src/tmc_uart.c`
+- Firmware: `src/boards/btt_skr_1.4_turbo_map.h`, `src/driver.c`, `src/rtcp.c`, `src/grbl-lpc/pwm_driver.c`, `src/tmc_uart.c`
 - [Schematic, manual và pinout của BTT](https://github.com/bigtreetech/BIGTREETECH-SKR-V1.3/tree/master/BTT%20SKR%20V1.4/Hardware)
