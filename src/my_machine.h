@@ -37,6 +37,9 @@
 #define USB_SERIAL_CDC           1 // Comment out to use UART communication.
 #endif
 //#define BLUETOOTH_ENABLE         2 // Set to 2 for HC-05 module. Requires and claims one auxillary input pin.
+// 4 or 5 axes: add the compiler symbol N_AXIS=4 or N_AXIS=5 to the project settings, it cannot be set in this file
+// since the core does not include it. See src/rtcp.c for the symbols needed for RTCP with a tilting rotary table.
+//
 // Spindle selection:
 // Up to four specific spindle drivers can be instantiated at a time
 // depending on N_SPINDLE and N_SYS_SPINDLE definitions in grbl/config.h.
