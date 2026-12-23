@@ -354,14 +354,14 @@ Làm theo thứ tự, chưa gắn dao và giữ tay gần nút tắt nguồn.
 
 ### Chọn firmware
 
-| File trong `BL_0x4000/` | Trục | RTCP |
+| File trong [firmware/](../firmware/) | Trục | RTCP |
 |---|---|---|
-| `Firmware_BED_Neopixel.bin` | X Y Z | – |
+| `Firmware_3truc.bin` | X Y Z | – |
 | `Firmware_4truc.bin` | X Y Z A | – |
 | `Firmware_5truc_AB_RTCP.bin` | X Y Z A B | Có |
 | `Firmware_5truc_AC_RTCP.bin` | X Y Z A C | Có |
 
-Chép file cần dùng vào thẻ nhớ và **đổi tên thành `firmware.bin`**. Các file này đã build sẵn trên máy, không có trong git.
+Chép file cần dùng vào thẻ nhớ và **đổi tên thành `firmware.bin`**. Các file này đã build sẵn cho board SKR 1.4 với driver TMC2209.
 
 > Đổi số trục thì toàn bộ cài đặt `$` trở về mặc định. Dùng công cụ [skr14-config.html](../tools/skr14-config.html) để sao lưu trước và ghi lại sau khi nạp. Đổi giữa A–B và A–C thì cài đặt cũ có thể còn nguyên, nhưng phải nhập lại `$640`–`$647`.
 
