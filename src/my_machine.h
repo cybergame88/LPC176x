@@ -22,7 +22,7 @@
 // NOTE: Only one board may be enabled!
 // If none is enabled pin mappings from generic_map.h will be used
 //#define BOARD_BTT_SKR_13
-//#define BOARD_BTT_SKR_14_TURBO
+#define BOARD_BTT_SKR_14_TURBO
 //#define BOARD_BTT_SKR_E3_TURBO  // With onboard Trinamic TNMC2209 drivers. NOTE: not verified!
 //#define BOARD_MKS_SBASE_13
 //#define BOARD_MKS_SGEN_L
@@ -58,7 +58,7 @@
 //#define LASER_COOLANT_ENABLE     1 // Laser coolant plugin. To be completed.
 //#define LB_CLUSTERS_ENABLE       1 // LaserBurn cluster support.
 //#define TRINAMIC_ENABLE      5160 // Trinamic TMC5160 stepper driver support.
-//#define TRINAMIC_ENABLE      2209 // Trinamic TMC2209 stepper driver support.
+#define TRINAMIC_ENABLE      2209 // Trinamic TMC2209 stepper driver support.
 //#define TRINAMIC_ENABLE      2660 // Trinamic TMC2660 stepper driver support.
 //#define TRINAMIC_R_SENSE      110 // R sense resistance in milliohms, 2130 and 2209 default is 110, 5160 is 75.
 //#define TRINAMIC_ENABLE      2240 // Trinamic TMC2240 stepper driver support.
