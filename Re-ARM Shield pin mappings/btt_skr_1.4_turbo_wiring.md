@@ -397,7 +397,7 @@ Cả hai kiểu đều là bàn xoay thứ hai nằm trên bàn nghiêng A. Khá
 | A–B | song song trục Y | vuông góc với trục Y |
 | A–C | song song trục Z (trục dao) | hướng về phía dao |
 
-Cùng một bộ cơ khí dùng được cả hai kiểu, góc A lệch nhau 90°: A (kiểu A–C) = A (kiểu A–B) − 90°. Muốn đổi thì nạp firmware kia, đặt lại góc 0 của A, và chọn đúng kiểu máy trong post-processor của phần mềm CAM.
+Cùng một bộ cơ khí dùng được cả hai kiểu, góc A lệch nhau 90°: A (kiểu A–C) = A (kiểu A–B) − 90°. Muốn đổi thì nạp firmware kia, đặt lại góc 0 của A, và chọn đúng kiểu máy trong post-processor của phần mềm CAM. Khi bật RTCP, hệ X Y Z của hai kiểu cũng khác nhau, không chỉ góc A: kiểu A–B tính theo tư thế A0, lúc mặt bàn dựng đứng.
 
 ### RTCP
 
@@ -450,7 +450,7 @@ Nếu máy chỉ xoay được −90°: `$640 = (Y0 + Y1 - Z0 + Z1) / 2` và `$6
 
 - Đặt gốc phôi X, Y, Z (`G54`) khi A và B/C ở góc 0.
 - Chiều dài mỗi dao phải khai báo bằng bù chiều dài dao so với dao chuẩn, ví dụ `G43.1 Z12.5`. Nếu chỉ dời gốc Z của `G54` khi thay dao, RTCP sẽ tính sai.
-- Chọn post-processor xuất tọa độ mũi dao trên phôi (chế độ TCP/RTCP). Post xuất tọa độ đã bù sẵn thì **không** bật RTCP.
+- Dùng post có sẵn cho Fusion 360 và SolidCAM trong [post/](../post/HUONG_DAN.md), hoặc chọn post-processor xuất tọa độ mũi dao trên phôi (chế độ TCP/RTCP). Post xuất tọa độ đã bù sẵn thì **không** bật RTCP.
 - Tắt RTCP (`M850`) trước khi thay dao, chạy `G28`, `G30`, `G53`. Khi RTCP đang bật và bàn nghiêng, lệnh Z đi theo hướng của phôi, không phải thẳng theo trục dao.
 - Nên bật giới hạn mềm. Lệnh có đường đi vượt hành trình sẽ bị chặn trước khi máy chạy.
 - Chế độ kiểm tra G-code (`$C`) không kiểm tra hành trình theo RTCP.

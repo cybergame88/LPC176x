@@ -1,0 +1,415 @@
+; Post SolidCAM cho may tu dung: SKR 1.4 Turbo + grblHAL (LPC176x)
+; BAN THU: chua chay trong SolidCAM that. Doc post/HUONG_DAN.md truoc khi dung.
+;
+; File .vmid phai khai bao may ban xoay A-C: truc xoay thu nhat = C (ban tren), thu hai = A (nghieng),
+; KE CA khi may that la A-B. Post tu doi truc cho kieu A-B.
+; Trong .vmid phai tat cung tron va chu trinh khoan khi dung may 5 truc.
+;
+; Toa do xuat ra la mui dao tren phoi (xhpos yhpos zhpos), firmware tu bu tam xoay (M851).
+
+@init_post
+    global integer kieu_may dao_ban dao_nghieng chan_doan
+    global numeric z_rut tiep_can cho_spindle nghieng_min nghieng_max
+    global numeric chieu_dai<<99>>
+    local integer i
+
+    numeric_def_f = '5.3'
+    integer_def_f = '5.0(p)'
+    blknum_gen = false
+
+    i = 1
+    while i le 99
+        chieu_dai<<i>> = 9999.0
+        i = i + 1
+    endw
+
+    ; ===================== SUA PHAN NAY THEO MAY CUA BAN =====================
+    kieu_may = 1            ; 1 = 5 truc A-B, 2 = 5 truc A-C, 3 = may 3 truc
+    nghieng_min = -90.0     ; goc nghieng nho nhat, 0 = mat ban nam ngang (kieu A-B: goc A tren may tru 90)
+    nghieng_max = 30.0      ; goc nghieng lon nhat
+    z_rut = -5.0            ; Z rut dao an toan, toa do may (mm)
+    tiep_can = 10.0         ; khoang tiep can theo truc dao (mm)
+    cho_spindle = 3.0       ; cho spindle dat toc do (giay)
+    dao_ban = 1             ; doi thanh -1 neu ban tren quay nguoc trong trang mo phong
+    dao_nghieng = 1         ; doi thanh -1 neu ban nghieng nguoc trong trang mo phong
+    chan_doan = 0           ; 1 = ghi them cac bien cua SolidCAM vao file, chi de kiem tra
+    ; Chieu dai tung dao so voi dao chuan (mm). Dao chua khai bao thi post dung lai.
+    chieu_dai<<1>> = 0.0
+    ; chieu_dai<<2>> = 12.5
+    ; =========================================================================
+
+    global numeric px py pz goc_ban goc_nghieng fx fy fz fa f_ra
+    global numeric nx ny nz ban_cu nghieng_cu
+    global integer g_ra
+    global logical dau_job doi_dao rtcp_bat loi co_goc
+    global string chu_ban cau_loi
+    global integer toc_do_cu chieu_cu chieu
+    dau_job = true
+    doi_dao = true
+    rtcp_bat = false
+    loi = false
+    co_goc = false
+    toc_do_cu = -1
+    chieu_cu = 0
+    ban_cu = 0.0
+    nghieng_cu = 0.0
+    goc_ban = 0.0
+    goc_nghieng = 0.0
+    chu_ban = 'C'
+    if kieu_may eq 1
+        chu_ban = 'B'
+    endif
+endp
+;-------------------
+@start_of_file
+    {nl, '(', part_name, ')'}
+    if kieu_may eq 3
+        {nl, '(May 3 truc)'}
+    else
+        {nl, '(May 5 truc A-', chu_ban, '. Can homing va nhap tam xoay truoc khi chay)'}
+    endif
+endp
+;-------------------
+@start_program
+    if inch_system
+        cau_loi = 'Chi dung don vi mm'
+        call @usr_loi
+    endif
+    {nl, 'G21 G90 G94 G17'}
+    if kieu_may ne 3
+        {nl, 'M850'}
+    endif
+endp
+;-------------------
+@end_program
+    if not loi
+        call @usr_rut_dao
+        {nl, 'M9'}
+        {nl, 'M5'}
+        if kieu_may eq 1
+            {nl, 'G0 A90. B0.'}
+        endif
+        if kieu_may eq 2
+            {nl, 'G0 A0. C0.'}
+        endif
+        {nl, 'G49'}
+        {nl, 'M30'}
+    endif
+endp
+;-------------------
+@end_of_file
+endp
+;-------------------
+; Gap thu khong ho tro: dung chuong trinh ngay tai cho, khong xuat them gi nua
+@usr_loi
+    if not loi
+        {nl, '(LOI POST: ', cau_loi, ')'}
+        {nl, 'M5'}
+        {nl, 'M30'}
+        loi = true
+    endif
+endp
+;-------------------
+@usr_rut_dao
+    if rtcp_bat
+        {nl, 'M850'}
+        rtcp_bat = false
+    endif
+    {nl, 'G53 G0 Z', z_rut:'5.3'}
+endp
+;-------------------
+; Lay toa do mui dao tren phoi
+@usr_lay_diem
+    if kieu_may eq 3
+        px = xpos
+        py = ypos
+        pz = zpos
+    else
+        px = xhpos
+        py = yhpos
+        pz = zhpos
+    endif
+endp
+;-------------------
+; Goc cua nguyen cong 3 truc va 3+2
+@usr_goc_co_dinh
+    if kieu_may eq 3
+        goc_ban = 0.0
+        goc_nghieng = 0.0
+    else
+        goc_ban = first_axis_angle * dao_ban
+        goc_nghieng = second_axis_angle * dao_nghieng
+    endif
+endp
+;-------------------
+; Goc cua nguyen cong 5 truc dong thoi
+@usr_goc_5x
+    goc_ban = apos * dao_ban
+    goc_nghieng = bpos * dao_nghieng
+    if kieu_may eq 3
+        cau_loi = 'May 3 truc khong chay duoc nguyen cong 5 truc'
+        call @usr_loi
+    endif
+endp
+;-------------------
+; Doi sang he truc cua firmware: kieu A-B lay tu the A0 lam chuan
+@usr_doi_truc
+    if kieu_may eq 1
+        fx = px
+        fy = pz
+        fz = -py
+        fa = goc_nghieng + 90.0
+    else
+        fx = px
+        fy = py
+        fz = pz
+        fa = goc_nghieng
+    endif
+endp
+;-------------------
+; Bat dau mot nguyen cong: rut dao, thay dao, xoay ban, bat RTCP, toi diem dau
+@usr_vao_job
+    call @usr_rut_dao
+    if doi_dao
+        {nl, 'M9'}
+        {nl, 'M5'}
+        toc_do_cu = -1
+        {nl, '(MSG, Lap dao T', tool_number:'5.0(p)', ' roi bam Cycle Start)'}
+        {nl, 'M0'}
+        {nl, 'G43.1 Z', chieu_dai<<tool_number>>:'5.3'}
+        doi_dao = false
+    endif
+    {nl, 'G', (53 + home_number):'5.0(p)'}
+    if kieu_may ne 3
+        if (not co_goc) or (abs(goc_ban - ban_cu) gt 0.0005) or (abs(goc_nghieng - nghieng_cu) gt 0.0005)
+            call @usr_doi_truc
+            {nl, 'G0 A', fa:'5.3', ' ', chu_ban, goc_ban:'5.3'}
+        endif
+        co_goc = true
+        ban_cu = goc_ban
+        nghieng_cu = goc_nghieng
+    endif
+    chieu = 4
+    if tool_direction eq CW
+        chieu = 3
+    endif
+    if (int(spin) ne toc_do_cu) or (chieu ne chieu_cu)
+        {nl, 'S', int(spin):'6.0(p)', ' M', chieu:'5.0(p)'}
+        {nl, 'G4 P', cho_spindle:'5.3'}
+        toc_do_cu = int(spin)
+        chieu_cu = chieu
+    endif
+    if flood_coolant eq 1
+        {nl, 'M8'}
+    else
+        {nl, 'M9'}
+    endif
+    if kieu_may eq 3
+        {nl, 'G0 X', px:'5.3', ' Y', py:'5.3'}
+        {nl, 'G0 Z', pz:'5.3'}
+    else
+        {nl, 'M851'}
+        rtcp_bat = true
+        nx = px
+        ny = py
+        nz = pz
+        px = nx + tiep_can * sin(goc_ban) * sin(goc_nghieng)
+        py = ny + tiep_can * cos(goc_ban) * sin(goc_nghieng)
+        pz = nz + tiep_can * cos(goc_nghieng)
+        call @usr_doi_truc
+        {nl, 'G0 X', fx:'5.3', ' Y', fy:'5.3', ' Z', fz:'5.3'}
+        px = nx
+        py = ny
+        pz = nz
+        call @usr_doi_truc
+        {nl, 'G0 X', fx:'5.3', ' Y', fy:'5.3', ' Z', fz:'5.3'}
+    endif
+    dau_job = false
+endp
+;-------------------
+@usr_kiem_tra
+    if (goc_nghieng lt (nghieng_min - 0.001)) or (goc_nghieng gt (nghieng_max + 0.001))
+        cau_loi = 'Goc nghieng vuot gioi han may'
+        call @usr_loi
+    endif
+    if dau_job and doi_dao
+        if chieu_dai<<tool_number>> gt 9000.0
+            cau_loi = 'Chua khai bao chieu dai dao'
+            call @usr_loi
+        endif
+    endif
+endp
+;-------------------
+; Moi lenh di chuyen deu qua day. g_ra = 0 hoac 1, f_ra = toc do
+@usr_di
+    call @usr_lay_diem
+    call @usr_kiem_tra
+    if chan_doan eq 1
+        {nl, '(KT ', job_type, ' pos ', xpos:'5.3', ' ', ypos:'5.3', ' ', zpos:'5.3', ')'}
+        {nl, '(KT hpos ', xhpos:'5.3', ' ', yhpos:'5.3', ' ', zhpos:'5.3', ' opos ', xopos:'5.3', ' ', yopos:'5.3', ' ', zopos:'5.3', ')'}
+        {nl, '(KT goc ', goc_ban:'5.3', ' ', goc_nghieng:'5.3', ' feed ', feed:'5.3', ')'}
+    endif
+    if not loi
+        if dau_job
+            call @usr_vao_job
+        else
+            call @usr_doi_truc
+            {nl, 'G', g_ra:'5.0(p)', ' X', fx:'5.3', ' Y', fy:'5.3', ' Z', fz:'5.3'}
+            if kieu_may ne 3
+                {' A', fa:'5.3', ' ', chu_ban, goc_ban:'5.3'}
+                ban_cu = goc_ban
+                nghieng_cu = goc_nghieng
+            endif
+            if g_ra eq 1
+                {' F', f_ra:'5.1'}
+            endif
+        endif
+    endif
+endp
+;-------------------
+@rapid_move
+    call @usr_goc_co_dinh
+    g_ra = 0
+    call @usr_di
+endp
+;-------------------
+@line
+    call @usr_goc_co_dinh
+    g_ra = 1
+    f_ra = feed
+    call @usr_di
+endp
+;-------------------
+@move_5x
+    call @usr_goc_5x
+    g_ra = 0
+    call @usr_di
+endp
+;-------------------
+@line_5x
+    call @usr_goc_5x
+    g_ra = 1
+    f_ra = feed
+    call @usr_di
+endp
+;-------------------
+@move_4x
+    cau_loi = 'Nguyen cong 4 truc chua ho tro, dung 3+2 hoac 5 truc'
+    call @usr_loi
+endp
+;-------------------
+@line_4x
+    cau_loi = 'Nguyen cong 4 truc chua ho tro, dung 3+2 hoac 5 truc'
+    call @usr_loi
+endp
+;-------------------
+@arc
+    if kieu_may ne 3
+        cau_loi = 'Phai tat cung tron trong Machine ID'
+        call @usr_loi
+    endif
+    if arc_plane ne XY
+        cau_loi = 'Chi ho tro cung tron trong mat phang XY'
+        call @usr_loi
+    endif
+    if not loi
+        g_ra = 2
+        if arc_direction eq CCW
+            g_ra = 3
+        endif
+        {nl, 'G', g_ra:'5.0(p)', ' X', xpos:'5.3', ' Y', ypos:'5.3', ' Z', zpos:'5.3', ' I', xcenter_rel:'5.3', ' J', ycenter_rel:'5.3', ' F', feed:'5.1'}
+    endif
+endp
+;-------------------
+@drill
+    cau_loi = 'Phai tat chu trinh khoan de SolidCAM xuat G0 G1'
+    call @usr_loi
+endp
+;-------------------
+@drill_point
+endp
+;-------------------
+@end_drill
+endp
+;-------------------
+@compensation
+    if side ne COMP_OFF
+        cau_loi = 'Khong ho tro G41 G42, tat Compensation trong nguyen cong'
+        call @usr_loi
+    endif
+endp
+;-------------------
+@call_proc
+    cau_loi = 'Khong ho tro chuong trinh con, tat Subroutine'
+    call @usr_loi
+endp
+;-------------------
+@loop
+    cau_loi = 'Khong ho tro vong lap, tat Loop'
+    call @usr_loi
+endp
+;-------------------
+@mirror
+    cau_loi = 'Khong ho tro Mirror bang lenh G'
+    call @usr_loi
+endp
+;-------------------
+@change_tool
+    doi_dao = true
+    dau_job = true
+endp
+;-------------------
+@start_of_job
+    dau_job = true
+    if not loi
+        {nl, '(', job_name, ')'}
+    endif
+endp
+;-------------------
+@end_of_job
+endp
+;-------------------
+@start_tool
+endp
+;-------------------
+@stop_tool
+endp
+;-------------------
+@def_tool
+endp
+;-------------------
+@home_number
+endp
+;-------------------
+@machine_plane
+endp
+;-------------------
+@absolute_mode
+endp
+;-------------------
+@fourth_axis
+endp
+;-------------------
+@rotate_to_plane
+endp
+;-------------------
+@transform_info
+endp
+;-------------------
+@halt_program
+    if not loi
+        {nl, 'M0'}
+    endif
+endp
+;-------------------
+@delay
+    if not loi
+        {nl, 'G4 P', delay_period:'5.3'}
+    endif
+endp
+;-------------------
+@message
+    if not loi
+        {nl, '(', message, ')'}
+    endif
+endp

@@ -126,14 +126,14 @@ function plan(text,c,o){const segs=[],stops=[],errs=[],tl=c.kind;let rt=!!o.rtcp
   text.split(/\r?\n/).forEach((raw,k)=>{if(ended)return;const line=k+1,mm=/\(MSG,\s*([^)]*)\)/i.exec(raw);if(mm)msg=mm[1];
     const s=raw.replace(/\([^)]*\)/g,'').replace(/;.*/,'').replace(/\s+/g,'').toUpperCase();if(!s||s[0]=='%'||s[0]=='/')return;
     const w=[...s.matchAll(/([A-Z])([-+]?(?:\d+\.?\d*|\.\d+))/g)].map(r=>[r[1],+r[2]]);if(w.map(x=>x[0]).join('').length==0||s.replace(/([A-Z])([-+]?(?:\d+\.?\d*|\.\d+))/g,'')){errs.push(`Dòng ${line}: không đọc được “${raw.trim()}”.`);return}
-    const g=w.filter(x=>x[0]=='G').map(x=>x[1]),mc=w.filter(x=>x[0]=='M').map(x=>x[1]),val={};for(const[l,x]of w)if(l!='G'&&l!='M')val[l]=x;let motion=true,tlo=false;
+    const g=w.filter(x=>x[0]=='G').map(x=>x[1]),mc=w.filter(x=>x[0]=='M').map(x=>x[1]),val={};for(const[l,x]of w)if(l!='G'&&l!='M')val[l]=x;let motion=true,tlo=false,g53=false;
     for(const x of g){if([0,1,2,3].includes(x))mode=x;else if(x==20)inch=25.4;else if(x==21)inch=1;else if(x==90)abs=true;else if(x==91)abs=false;else if(x==93)inv93=true;else if(x==94)inv93=false;else if([17,18,19].includes(x))pl=x;
-      else if(x==43.1){tlo=true;motion=false}else if(x==49){setL([0,0,0])}else if(x==4)motion=false;else if([54,40,80,61,64].includes(x));else{errs.push(`Dòng ${line}: G${x} chưa được mô phỏng.`);if([10,28,30,53,92,43].includes(x))motion=false}}
+      else if(x==43.1){tlo=true;motion=false}else if(x==49){setL([0,0,0])}else if(x==4)motion=false;else if(x==53&&!rt)g53=true;else if([54,40,80,61,64].includes(x));else{errs.push(`Dòng ${line}: G${x} chưa được mô phỏng.`);if([10,28,30,53,92,43].includes(x))motion=false}}
     if(tlo)setL(['X','Y','Z'].map((l,i)=>val[l]===undefined?L[i]:val[l]*inch));
     if(val.F!==undefined)F=val.F*(inv93?1:inch);
     for(const x of mc){if(x==851&&!rt){const m=M();rt=true;v=inv(c,m,L);if(!stops.v0)stops.v0=v}else if(x==850&&rt){v=M();rt=false}else if(x==0||x==1){stops.push({t,v:[...v],m:M(),L,rt,line,msg});msg=''}else if(x==2||x==30)ended=true;else if(![3,4,5,7,8,9,850,851].includes(x))errs.push(`Dòng ${line}: M${x} chưa được mô phỏng.`)}
     const ax=['X','Y','Z','A',tl];if(!motion||!ax.some(l=>val[l]!==undefined))return;if(mode===null){errs.push(`Dòng ${line}: thiếu G0/G1.`);return}
-    const v1=v.map((x,i)=>{const q=val[ax[i]];if(q===undefined)return x;const n=q*(i<3?inch:1);return abs?n+o.wco[i]+(i<3?L[i]:0):x+n});
+    const v1=v.map((x,i)=>{const q=val[ax[i]];if(q===undefined)return x;const n=q*(i<3?inch:1);return g53?n:abs?n+o.wco[i]+(i<3?L[i]:0):x+n});
     if(mode<2){if(mode==1&&!F)errs.push(`Dòng ${line}: chưa có tốc độ F.`);move(v1,mode==0,line);return}
     const[p,q,kI,kJ]=pl==17?[0,1,'I','J']:pl==18?[2,0,'K','I']:[1,2,'J','K'],cw=mode==2;let i=(val[kI]||0)*inch,j=(val[kJ]||0)*inch;
     if(val.R!==undefined){const r=val.R*inch,x=v1[p]-v[p],y=v1[q]-v[q],d=Math.hypot(x,y);let h=Math.sqrt(Math.max(0,4*r*r-d*d))/d;if(cw)h=-h;if(r<0)h=-h;i=(x-y*h)/2;j=(y+x*h)/2}
