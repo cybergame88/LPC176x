@@ -450,7 +450,7 @@ Nếu máy chỉ xoay được −90°: `$640 = (Y0 + Y1 - Z0 + Z1) / 2` và `$6
 
 - Đặt gốc phôi X, Y, Z (`G54`) khi A và B/C ở góc 0.
 - Chiều dài mỗi dao phải khai báo bằng bù chiều dài dao so với dao chuẩn, ví dụ `G43.1 Z12.5`. Nếu chỉ dời gốc Z của `G54` khi thay dao, RTCP sẽ tính sai.
-- Dùng post có sẵn cho Fusion 360 và SolidCAM trong [post/](../post/HUONG_DAN.md), hoặc chọn post-processor xuất tọa độ mũi dao trên phôi (chế độ TCP/RTCP). Post xuất tọa độ đã bù sẵn thì **không** bật RTCP.
+- Dùng post có sẵn cho Fusion 360, SolidCAM và SOLIDWORKS CAM trong [post/](../post/HUONG_DAN.md), hoặc chọn post-processor xuất tọa độ mũi dao trên phôi (chế độ TCP/RTCP). Post xuất tọa độ đã bù sẵn thì **không** bật RTCP.
 - Tắt RTCP (`M850`) trước khi thay dao, chạy `G28`, `G30`, `G53`. Khi RTCP đang bật và bàn nghiêng, lệnh Z đi theo hướng của phôi, không phải thẳng theo trục dao.
 - Nên bật giới hạn mềm. Lệnh có đường đi vượt hành trình sẽ bị chặn trước khi máy chạy.
 - Chế độ kiểm tra G-code (`$C`) không kiểm tra hành trình theo RTCP.

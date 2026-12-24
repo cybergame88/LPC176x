@@ -11,7 +11,7 @@
 header{position:sticky;top:0;z-index:6;background:var(--card);border-bottom:1px solid var(--line)}
 .bar{max-width:1480px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .logo{display:flex;align-items:center;gap:10px;color:var(--tx);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}.logo small{font-size:13px;font-weight:400;color:var(--mut);margin-left:4px}
-.nav{display:flex;gap:4px}.nav a{color:var(--mut);text-decoration:none;padding:7px 13px;border-radius:8px;white-space:nowrap}.nav a:hover{background:var(--well);color:var(--tx)}.nav a[aria-current]{background:var(--well);color:var(--tx);font-weight:600}
+.nav{display:flex;flex-wrap:wrap;gap:4px}.nav a{color:var(--mut);text-decoration:none;padding:7px 13px;border-radius:8px;white-space:nowrap}.nav a:hover{background:var(--well);color:var(--tx)}.nav a[aria-current]{background:var(--well);color:var(--tx);font-weight:600}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .pick{display:flex;gap:8px;margin-left:auto}.pick select{width:200px}
 #state{display:inline-flex;align-items:center;gap:7px;color:var(--mut);white-space:nowrap}#state::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mut)}#state.on{color:var(--tx)}#state.on::before{background:var(--ok)}
@@ -54,7 +54,7 @@ input,select{background:var(--well);border:1px solid var(--line);border-radius:8
 <body>
 <header><div class="bar">
   <a class="logo" href="index.html" title="Trang chính"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="15" cy="20" rx="12" ry="5.5" fill="none" stroke="var(--sim)" stroke-width="2.5"/><path d="M12 2h6v8l-3 8-3-8z" fill="var(--ink)"/><circle cx="15" cy="20" r="2.4" fill="var(--real)"/></svg><span>grblHAL <small>SKR 1.4 Turbo</small></span></a>
-  <nav class="nav" aria-label="Các công cụ"><a href="index.html#cau-hinh">Cấu hình board</a><a href="index.html#mo-phong" aria-current="page">Mô phỏng RTCP</a></nav>
+  <nav class="nav" aria-label="Các công cụ"><a href="index.html#cau-hinh">Cấu hình board</a><a href="index.html#mo-phong" aria-current="page">Mô phỏng RTCP</a><a href="index.html#solidworks">SOLIDWORKS CAM</a></nav>
   <h1 class="sr">Mô phỏng RTCP và so sánh với máy thật</h1>
   <div class="pick"><select id="prog" aria-label="Chương trình"></select><button id="openNc">Mở G-code</button><input type="file" id="ncFile" accept=".nc,.gcode,.tap,.txt,.ngc" hidden></div>
   <span id="state">Chưa kết nối</span><button id="connect" class="pri">Kết nối board</button>
@@ -325,7 +325,7 @@ addEventListener('message',e=>{const m=e.data;if(e.source!==parent||!m||m.grbl!=
   else if(m.op=='hello'){H.live=true;H.has=m.serial}else if(m.op=='data')try{ctl?.enqueue(m.data)}catch{}
   else if(m.op=='lost'){const c=ctl;ctl=null;try{c?.close()}catch{}}else if(m.op=='closed'){if(ctl)H.closed()}
   else if(m.op=='leave'){const ok=!H.busy();if(ok)H.paused=true;else say('Máy đang bận. Hãy chờ xong hoặc bấm dừng rồi mới chuyển trang.','err');post('left',{ok})}
-  else if(m.op=='active'){H.paused=false;H.resume()}});
+  else if(m.op=='active'){H.paused=false;H.resume()}else if(m.op=='program')H.program(m)});
 document.addEventListener('click',e=>{const a=H.live&&e.target.closest('a[href]'),h=a&&a.getAttribute('href');if(!h||h[0]=='#')return;const t=/^index\.html(?:#(.*))?$/.exec(h);if(t){e.preventDefault();post('nav',{to:t[1]||''})}else a.target='_blank'});
 H.ready=()=>post('ready');return H})();
 const SERIAL=()=>HOST&&HOST.live?(HOST.has?HOST.serial:null):navigator.serial;
@@ -373,7 +373,10 @@ function restore(){const s=stored();if(!s)return false;saved=JSON.stringify({...
   boardSet=s.board||{};replan();if(Array.isArray(s.meas)&&s.meas.length==pr.stops.length&&s.meas.every(r=>r.length==3))meas=s.meas;if(s.cam&&['az','el','z'].every(k=>Number.isFinite(s.cam[k])))cam=s.cam;if(TB.includes(s.tab))tab(s.tab);buildTab();if(pr.stops[s.sel])go(s.sel);return true}
 let back=false;try{back=restore()}catch{boardSet={}}if(!back){listTests();loadTest(0)}buttons();
 async function resync(){busy=true;buttons();try{const s=parseSettings((await command('$$')).join('\n'));await offsets();if([640,641,642,643,645,646,647].some(i=>+s[i]!==+boardSet[i]))useSettings(s);else{boardSet=s;replan(true)}}catch(e){say(e.message+'.','err')}finally{busy=false;buttons();nums();draw()}}
-if(HOST){HOST.busy=()=>busy||running||!!pending;HOST.closed=()=>close();HOST.resume=()=>{if(busy||running)return;if(port){buf='';resync()}else $('connect').onclick()};HOST.ready()}
+// Chương trình gửi từ trang SOLIDWORKS CAM
+function program(m){if(running)return say('Máy đang chạy, chưa mở được chương trình mới.','err');if(m.kind!=$('c_kind').value){if(port)return say(`Chương trình này dành cho máy A–${m.kind}, khác với board đang kết nối.`,'err');$('c_kind').value=m.kind;kindChanged()}
+  text=m.text;const o=[...$('prog').options].find(o=>o.value==m.name&&!(o.value in TESTS))||new Option(m.name,m.name);$('prog').add(o);$('prog').value=m.name;replan();say('Đã mở '+m.name+'.','ok')}
+if(HOST){HOST.program=program;HOST.busy=()=>busy||running||!!pending;HOST.closed=()=>close();HOST.resume=()=>{if(busy||running)return;if(port){buf='';resync()}else $('connect').onclick()};HOST.ready()}
 </script>
 </body>
 </html>

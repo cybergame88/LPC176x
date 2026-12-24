@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Đổi đường dao SOLIDWORKS CAM sang G-code</title>
+<style>
+:root{color-scheme:light dark;--bg:#eceff2;--card:#fff;--well:#f5f7f9;--tx:#161b21;--mut:#5b6671;--line:#d9dfe4;--ink:#1c242d;--inkTx:#fff;--sim:#2a78d6;--real:#eb6834;--ok:#1b7a3d;--okBg:#e8f4ec;--warn:#7d4c00;--warnBg:#fdf1da;--err:#b3261e;--errBg:#fcebe9;--sh:0 1px 2px #1b28351a,0 6px 20px #1b28350d}
+@media(prefers-color-scheme:dark){:root{--bg:#101418;--card:#1a1f25;--well:#13181d;--tx:#e8ecf0;--mut:#98a4b0;--line:#2e363f;--ink:#e8ecf0;--inkTx:#14191e;--sim:#3987e5;--real:#d95926;--ok:#6fce8f;--okBg:#173023;--warn:#f0c070;--warnBg:#352a15;--err:#ff9b94;--errBg:#3b201e;--sh:none}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:6;background:var(--card);border-bottom:1px solid var(--line)}
+.bar{max-width:1480px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.logo{display:flex;align-items:center;gap:10px;color:var(--tx);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}.logo small{font-size:13px;font-weight:400;color:var(--mut);margin-left:4px}
+.nav{display:flex;flex-wrap:wrap;gap:4px}.nav a{color:var(--mut);text-decoration:none;padding:7px 13px;border-radius:8px;white-space:nowrap}.nav a:hover{background:var(--well);color:var(--tx)}.nav a[aria-current]{background:var(--well);color:var(--tx);font-weight:600}
+h1{font-size:22px;line-height:1.25;margin:0 0 4px;font-weight:600}h2{font-size:15px;margin:0 0 4px;font-weight:600}
+main{max-width:1480px;margin:0 auto;padding:22px 20px 48px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:18px 20px}
+p{margin:2px 0 12px;color:var(--mut);max-width:78ch}button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 14px;cursor:pointer;white-space:nowrap}button:hover:not(:disabled){background:var(--well);border-color:var(--mut)}
+button.pri{background:var(--ink);border-color:var(--ink);color:var(--inkTx);font-weight:600}button.pri:hover:not(:disabled){background:var(--ink);opacity:.88}button:disabled{opacity:.4;cursor:default}
+input,select{background:var(--well);border:1px solid var(--line);border-radius:8px;padding:6px 9px;width:100%}input[type=checkbox]{width:15px;height:15px;margin:0 8px 0 0;accent-color:var(--ink);vertical-align:-2px}input.bad{border-color:var(--err)}
+:focus-visible{outline:2px solid var(--sim);outline-offset:2px}
+.cols{display:grid;grid-template-columns:400px minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}.stack{display:grid;gap:16px;min-width:0}
+#drop{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:16px;border-style:dashed;border-width:2px;box-shadow:none}#drop.over{border-color:var(--sim)}#fname{color:var(--mut)}
+.f{display:grid;grid-template-columns:1fr 118px;align-items:center;gap:10px;margin-bottom:8px}.f small{display:block;color:var(--mut);font-size:13px;line-height:1.35}
+.note{border-radius:8px;padding:9px 14px;margin:0 0 8px;background:var(--warnBg);color:var(--warn)}.note.err{background:var(--errBg);color:var(--err)}.note.ok{background:var(--okBg);color:var(--ok)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+pre{font:13px/1.5 Consolas,monospace;background:var(--well);border-radius:8px;padding:12px;margin:12px 0 0;height:420px;overflow:auto}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--mut);font-weight:600}td:last-child{width:118px}tr:last-child td{border-bottom:0}.scroll{overflow:auto}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0 0 12px}dt{color:var(--mut)}dd{margin:0;font-variant-numeric:tabular-nums}
+ol{margin:6px 0 0;padding-left:20px}ol li{margin:5px 0}summary{cursor:pointer;font-weight:600;font-size:15px}
+@media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){main{padding:14px 10px 40px}.bar{padding:10px}.card{padding:14px}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="logo" href="index.html" title="Trang chính"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="15" cy="20" rx="12" ry="5.5" fill="none" stroke="var(--sim)" stroke-width="2.5"/><path d="M12 2h6v8l-3 8-3-8z" fill="var(--ink)"/><circle cx="15" cy="20" r="2.4" fill="var(--real)"/></svg><span>grblHAL <small>SKR 1.4 Turbo</small></span></a>
+  <nav class="nav" aria-label="Các công cụ"><a href="index.html#cau-hinh">Cấu hình board</a><a href="index.html#mo-phong">Mô phỏng RTCP</a><a href="index.html#solidworks" aria-current="page">SOLIDWORKS CAM</a></nav>
+</div></header>
+<main>
+<h1>Đổi đường dao SOLIDWORKS CAM sang G-code</h1>
+<p>SOLIDWORKS CAM xuất đường dao ra file APT CL. Trang này đổi file đó thành G-code cho máy của bạn, ngay trên trình duyệt, không gửi file đi đâu.</p>
+<div class="card" id="drop"><button id="open" class="pri">Mở file .apt</button><input type="file" id="file" accept=".apt,.cl,.cls,.txt" hidden><span id="fname">hoặc kéo file vào đây</span></div>
+<div class="cols">
+<div class="stack">
+  <div class="card"><h2>Máy</h2><p>Tự lưu trên trình duyệt này.</p><div id="cfg"></div></div>
+  <details class="card" id="how"><summary>Cách xuất file APT</summary><ol>
+    <li>Trong SOLIDWORKS CAM, mở <b>Machine</b> và chọn máy phay.</li>
+    <li>Ở <b>Fixture Coordinate System</b>, đặt gốc phôi: Z hướng lên khỏi mặt bàn khi bàn nằm ngang, X trùng trục X của máy.</li>
+    <li>Ở tab <b>Setup</b>, chọn Indexing <b>5 Axis</b> nếu gia công nhiều mặt.</li>
+    <li>Ở tab <b>Post Processor</b>, đánh dấu <b>APT CL Output</b>, bấm <b>Browse</b> tới thư mục <b>Posts\Mill</b>, chọn <b>Mill</b> rồi bấm <b>Select</b>.</li>
+    <li>Tạo đường dao rồi bấm <b>Post Process</b> và lưu file.</li></ol></details>
+</div>
+<div class="stack">
+  <div class="card" id="toolBox" hidden><h2>Chiều dài dao</h2><p>Dài hơn (+) hay ngắn hơn (−) dao chuẩn bao nhiêu mm. Dao chuẩn là 0.</p><div class="scroll"><table><thead><tr><th>Dao</th><th>Ø (mm)</th><th>Tên</th><th>Chênh lệch</th></tr></thead><tbody id="tools"></tbody></table></div></div>
+  <div class="card"><h2>Kết quả</h2><div id="msg" role="status"><p>Chưa có file.</p></div><dl id="info"></dl>
+    <div class="row"><button id="save" class="pri" disabled>Tải G-code</button><button id="sim" disabled>Xem trên mô phỏng</button></div><pre id="out" tabindex="0" aria-label="G-code" hidden></pre></div>
+</div>
+</div>
+</main>
+<script>
+'use strict';
+/*CORE*/
+/* Đọc file APT CL của SOLIDWORKS CAM / CAMWorks.
+   Mọi điểm GOTO nằm trong một hệ tọa độ phôi chung; ba số sau là hướng trục dao (từ mũi dao lên cán), không ghi nghĩa là 0,0,1.
+   CIRCLE: tâm và trục, quay ngược chiều kim đồng hồ quanh trục; điểm cuối là GOTO ngay sau. RAPID chỉ có tác dụng với GOTO kế tiếp. */
+const vsub=(a,b)=>a.map((x,i)=>x-b[i]),mad=(p,d,k)=>p.map((x,i)=>x+d[i]*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],vlen=a=>Math.sqrt(dot(a,a)),unit=a=>{const l=vlen(a);return a.map(x=>x/l)};
+function parseApt(text){
+  const ev=[],errs=[],warns=[],tools=new Map();let u=1,rapid=false,f=0,arc=null,cyc=null,name='',dia=0,stock='',cutcom=false,sawUnit=false,fini=false,rpm=0,cycAt=0;
+  const bad=(n,t)=>{if(errs.length<20)errs.push(`Dòng ${n}: ${t}`)},once=t=>{if(!warns.includes(t))warns.push(t)};
+  const rate=(v,k)=>k=='MMPM'?v:k=='IPM'?v*25.4:k=='MMPR'||k=='MPR'?v*rpm:k=='IPR'||k=='FPR'?v*25.4*rpm:NaN;
+  // dòng kết thúc bằng $ được nối với dòng sau; $$ là chú thích
+  const L=[];text.split(/\r?\n/).forEach((s,i)=>{const p=L.at(-1);s=s.replace(/\$\$.*/,'').trim();if(p&&p.more){p.s+=s;p.more=false}else L.push({s,n:i+1});const q=L.at(-1);if(q.s.endsWith('$')){q.s=q.s.slice(0,-1);q.more=true}});
+  for(const{s,n}of L){if(!s||fini)continue;const k=s.indexOf('/'),w=(k<0?s:s.slice(0,k)).trim().toUpperCase(),r=k<0?'':s.slice(k+1).trim(),a=r.toUpperCase().split(',').map(x=>x.trim()),num=a.map(x=>x===''?NaN:Number(x));
+    if(arc&&w!='GOTO'&&w!='FEDRAT'){bad(n,'cung tròn không có điểm cuối.');arc=null}
+    if(cyc&&(w=='CSYS'||w=='LOAD')){bad(n,`chu trình khoan mở ở dòng ${cycAt} không có CYCLE/OFF, nên không chắc các điểm sau đó có phải lỗ khoan không. Tạo lại đường dao của nguyên công khoan rồi xuất lại.`);cyc=null}
+    switch(w){
+    case'UNIT':case'UNITS':sawUnit=true;if(/^INCH/.test(a[0]))u=25.4;else if(a[0]!='MM')bad(n,`đơn vị “${r}” không dùng được.`);break;
+    case'GOTO':{if(!(num.length==3||num.length==6)||num.some(x=>!isFinite(x))){bad(n,'GOTO không đọc được.');break}
+      const p=num.slice(0,3).map(x=>x*u);let d=num.length==6?num.slice(3):[0,0,1];if(Math.abs(vlen(d)-1)>.001){bad(n,'hướng trục dao không hợp lệ.');break}d=unit(d);
+      if(cyc)ev.push({t:'drill',c:cyc,p,d,n});else if(arc){ev.push({t:'arc',c:arc.c,ax:arc.ax,p,d,f,n});arc=null}else ev.push({t:'go',rapid,p,d,f,n});rapid=false;break}
+    case'CIRCLE':if(num.length<6||num.slice(0,6).some(x=>!isFinite(x))||Math.abs(vlen(num.slice(3,6))-1)>.001){bad(n,'CIRCLE không đọc được.');break}arc={c:num.slice(0,3).map(x=>x*u),ax:unit(num.slice(3,6))};rapid=false;break;
+    case'RAPID':rapid=true;break;
+    case'FEDRAT':{const v=rate(num.find(isFinite)*1,a.find(x=>/PM$|PR$/.test(x))||(u==1?'MMPM':'IPM'));if(!(v>0))bad(n,'tốc độ ăn dao không đọc được, hoặc tính theo vòng mà chưa có tốc độ spindle.');else f=v;break}
+    case'SPINDL':if(a[0]=='OFF'){ev.push({t:'spin',rpm:0});rpm=0}else if(a[0]=='ON');else if(isFinite(num[0])&&!a.includes('SMM')&&!a.includes('SFM')){rpm=num[0];ev.push({t:'spin',rpm,ccw:a.includes('CCLW')})}else bad(n,`SPINDL/${r} không hỗ trợ.`);break;
+    case'COOLNT':ev.push({t:'cool',m:a[0]=='OFF'?9:a[0]=='MIST'||a[0]=='AIR'?7:8});break;
+    case'INSERT':if(/^Stock Size/i.test(r))stock=r.replace(/^Stock Size\s*/i,'');else name=r.replace(/^\[HOLDER=[^\]]*\]\s*/i,'');break;
+    case'CUTTER':dia=isFinite(num[0])?num[0]*u:0;break;
+    case'LOAD':{const m=a[0]=='TOOL'?num[1]:NaN;if(!Number.isInteger(m)){bad(n,'không đọc được số dao.');break}if(!tools.has(m))tools.set(m,{n:m,d:dia,name});else if(Math.abs(tools.get(m).d-dia)>.001)bad(n,`số dao T${m} được dùng cho hai dao khác đường kính.`);ev.push({t:'tool',n:m,line:n});name='';break}
+    case'TRNTYP':if(!/^(WORLD|FCS)$/.test(a[0])||num.slice(1).some(x=>x))bad(n,`gốc tọa độ “${r}” chưa hỗ trợ. Cần tọa độ theo Fixture Coordinate System (TRNTYP/WORLD,0,0,0).`);break;
+    case'CSYS':ev.push({t:'sec',n,z:num.length==12?[num[2],num[6],num[10]]:null});break;
+    case'CYCLE':{cyc=null;cycAt=n;if(/^(INIT|CLEAR|OFF|NOMORE)$/.test(a[0]))break;const g=x=>{const i=a.indexOf(x);return i<0?undefined:num[i+1]*u},T=a[0],fk=a.find(x=>/PM$|PR$/.test(x));
+      if(!/^(DRILL|DEEP2?|REAM|VARPECK|BRKCHP2?|BORE)$/.test(T)||a.includes('BACK')||a.includes('NODRAG')){bad(n,`chu trình ${r.split(',FEDTO')[0]} không chạy được trên máy này (taro, doa lùi…).`);cyc=null;break}
+      const c={T,depth:g('FEDTO'),feed:fk?rate(num[a.indexOf(fk)+1],fk):f,safe:g('RAPTO')??0,ret:g('RTRCTO'),first:g('1STPECK')??g('INCR'),sub:g('SUBPECK')??g('INCR'),dec:g('DECPECK')||0,min:g('MINPECK')||0,dwell:0};
+      const i=a.indexOf('DWELL');if(i>=0&&num[i+1]>0){c.dwell=num[i+1]>30?num[i+1]/1000:num[i+1];once(`Có thời gian dừng ở đáy lỗ, đang hiểu là ${c.dwell} giây. Kiểm tra dòng G4 trong file.`)}
+      c.ret=Math.max(c.ret??c.safe,c.safe);const peck=/PECK|DEEP|BRKCHP/.test(T);if(!(c.depth>0)||!(c.feed>0)||!(c.safe>=0)||(peck&&!(c.first>0)))bad(n,'chu trình khoan thiếu chiều sâu, tốc độ hoặc bước nhấp.');else cyc=c;if(!cyc)cyc={T,depth:1,feed:1,safe:0,ret:0};break}
+    case'DELAY':ev.push({t:'dwell',s:num[0]});if(!(num[0]>=0))bad(n,'DELAY không đọc được.');break;
+    case'STOP':ev.push({t:'stop',m:0});break;case'OPSTOP':ev.push({t:'stop',m:1});break;
+    case'CUTCOM':if(a[0]!='OFF')cutcom=true;break;
+    case'APPLY':if(a[0]!='MILL')bad(n,'đây là file tiện, trang này chỉ đổi file phay.');break;
+    case'COUPLE':if(a[0]!='OFF')bad(n,'COUPLE/ON không hỗ trợ.');break;
+    case'FINI':fini=true;break;
+    case'POSTOP':once('Bỏ qua lệnh riêng của post (POSTOP). Kiểm tra xem có cần thêm tay không.');break;
+    case'PARTNO':case'PPRINT':case'TOOLNO':case'OSETNO':case'SELECT':case'CSI_SET_FLUTE_LENGTH':case'CSI_SET_EXTENSION_LENGTH':case'SETUP':case'MULTAX':case'SURFCP':case'PPARAM':break;
+    default:bad(n,`chưa hỗ trợ “${s.slice(0,40)}”.`)}}
+  if(!ev.some(e=>/go|drill/.test(e.t)))errs.unshift('Không thấy đường dao nào trong file. Đây có phải file APT CL không?');
+  else{if(!fini)errs.push('File bị cắt ngang (thiếu dòng FINI). Hãy xuất lại.');if(!sawUnit)errs.push('File không ghi đơn vị (UNIT/MM).')}
+  if(cutcom)warns.push('File có bật bù bán kính dao (CNC compensation). grblHAL không có G41/G42 nên phần này bị bỏ qua. Trong tab NC của nguyên công, phải chọn Toolpath center = With compensation, nếu không chi tiết sẽ sai kích thước đúng bằng bán kính dao.');
+  return{ev,errs,warns,tools:[...tools.values()].sort((a,b)=>a.n-b.n),stock,inch:u!=1}}
+
+/* o: {kind:'AB'|'AC'|'3X', tMin, tMax, len:{số dao: mm}, retZ, app, park, parkX, parkY, delay, home, name} */
+function convert(text,o){
+  const P=parseApt(text),{ev}=P,errs=[...P.errs],warns=[...P.warns],DEG=180/Math.PI,five=o.kind!='3X',AB=o.kind=='AB',tl=AB?'B':'C',out=[],info={tools:P.tools,stock:P.stock,inch:P.inch,secs:0,tilt:[0,0],box:null,five};
+  const res=()=>({nc:errs.length?'':out.join('\n')+'\n',errs,warns,info});
+  if(five&&!(o.tMin<=0&&o.tMax>=0))errs.push('Góc nghiêng nhỏ nhất phải ≤ 0 và lớn nhất phải ≥ 0 (0 là lúc mặt bàn nằm ngang).');
+  for(const t of P.tools)if(!isFinite(o.len[t.n]??NaN))errs.push(`Chưa nhập chiều dài dao T${t.n}. Dao chuẩn thì nhập 0.`);
+  if(errs.length)return res();
+  // chia thành các đoạn: mỗi nguyên công hoặc mỗi lần thay dao
+  const secs=[];let cur=null,pend=[];const mot=e=>/go|arc|drill/.test(e.t);
+  for(const e of ev){if(e.t=='sec'||e.t=='tool')cur=null;if(!cur&&!mot(e)){pend.push(e);continue}if(!cur){cur={pre:pend,m:[]};pend=[];secs.push(cur)}cur.m.push(e)}
+  info.secs=secs.length;
+  // góc xoay cho cả đoạn; thử hai cách nghiêng, chọn cách đi hết được và ít xoay hơn
+  const horiz=d=>Math.hypot(d[0],d[1]);
+  function solve(s,c0){const list=s.m.filter(mot),i0=list.findIndex(e=>horiz(e.d)>1e-5);if(i0<0)return list.map(()=>[0,0]);if(!five)return{e:list[i0]};
+    let best=null,need=0;for(const br of[1,-1]){let a=0,c=null,jump=0,ok=true;const r=[];
+      for(const e of list.slice(i0)){const h=horiz(e.d);if(h<=1e-5){if(o.tMin<=0&&o.tMax>=0){a=0;r.push([0,c]);continue}}
+        const A=Math.atan2(h,e.d[2])*DEG,C=Math.atan2(e.d[0],e.d[1])*DEG;let q=null;
+        for(const[x,y]of[[A,C],[-A,C+180]]){if(c===null&&Math.sign(x)!=br)continue;const ref=c===null?c0:c,z=y+360*Math.round((ref-y)/360),k=Math.abs(z-ref)+Math.abs(x-a);if(!q||k<q.k)q={a:x,c:z,k}}
+        if(q.a<o.tMin-.0005||q.a>o.tMax+.0005){ok=false;need=Math.max(need,A);break}
+        if(c!==null)jump=Math.max(jump,Math.abs(q.c-c));a=q.a;c=q.c;r.push([a,c])}
+      if(!ok)continue;const all=[...Array(i0)].map(()=>[0,r[0][1]]).concat(r),k=jump*10+Math.abs(all[0][1]-c0)+Math.abs(r[0][0])*.01;if(!best||k<best.k)best={r:all,k}}
+    return best?best.r:{e:list[i0],need}}
+  const f3=x=>{const s=x.toFixed(3);return s=='-0.000'?'0.000':s},asc=t=>String(t).normalize('NFD').replace(/\u0111/g,'d').replace(/\u0110/g,'D').replace(/[^ A-Za-z0-9.,=_+\-:\/]/g,'');
+  let mod={},rtcp=false,A=null,C=null,pos=null,dir=[0,0,1],len=null,spin=null,want=null,cool=null,lastC=0,jumps=[];
+  const force=()=>{mod={}},put=(l,v)=>{const s=f3(v);if(mod[l]===s)return'';mod[l]=s;return' '+l+s},G=g=>{const s=mod.G===g?'':'G'+g;mod.G=g;return s};
+  const fw=p=>AB?[p[0],p[2],-p[1]]:p,setR=on=>{if(five&&rtcp!=on){out.push(on?'M851':'M850');rtcp=on;force()}},retract=()=>{setR(false);out.push('G53 G0 Z'+f3(o.retZ));force()};
+  const move=(g,p,q,f,n)=>{const v=fw(p);let w=put('X',v[0])+put('Y',v[1])+put('Z',v[2]);if(q){w+=put('A',q[0]+(AB?90:0))+put(tl,q[1]);if(Math.abs(q[1]-C)>45&&rtcp)jumps.push([n,Math.abs(q[1]-C)]);[A,C]=q}pos=p;if(!w)return;
+    if(g){if(!(f>0)){errs.push(`Dòng ${n}: đoạn cắt không có tốc độ ăn dao.`);return}const s=String(+f.toFixed(1));if(mod.F!==s){w+=' F'+s;mod.F=s}}else mod.F=undefined;out.push((G(g)+w).trim());
+    if(g){const b=info.box??=[[...p],[...p]];p.forEach((x,i)=>{b[0][i]=Math.min(b[0][i],x);b[1][i]=Math.max(b[1][i],x)})}};
+  const rotate=(a,c)=>{if(A!==null&&Math.abs(A-a)<1e-6&&Math.abs(C-c)<1e-6)return;if(o.park)out.push(`G53 G0 X${f3(o.parkX)} Y${f3(o.parkY)}`);out.push(`G0 A${f3(a+(AB?90:0))} ${tl}${f3(c)}`);A=a;C=c;force()};
+  const coolant=m=>{if(cool!==m&&!(cool===null&&m==9))out.push('M'+m);cool=m},spindle=()=>{const k=want&&want.rpm>0?want.rpm+(want.ccw?'L':'R'):'0';if(spin===k)return;if(k=='0'){if(spin!==null)out.push('M5')}else{out.push(`S${Math.round(want.rpm)} ${want.ccw?'M4':'M3'}`);if(o.delay>0)out.push('G4 P'+o.delay)}spin=k};
+  const misc=e=>{if(e.t=='spin'){want=e;spindle()}else if(e.t=='cool')coolant(e.m);else if(e.t=='dwell')out.push('G4 P'+ +e.s.toFixed(3));else if(e.t=='stop')out.push('M'+e.m)};
+  if(o.name)out.push(`(${asc(o.name)})`);out.push('(Doi tu file APT cua SOLIDWORKS CAM)');
+  if(five){const h=AB?90:0;out.push(`(May 5 truc A-${tl}, A tu ${o.tMin+h} den ${o.tMax+h})`,'(Can homing va nhap tam xoay 640-647 truoc khi chay)');if(AB)out.push('(Toa do trong file: Y la chieu cao tinh tu mat ban, goc phoi G54 dat o tu the A0 B0)')}else out.push('(May 3 truc)');
+  out.push('G21 G90 G94 G17');if(five)out.push('M850');out.push('G54');
+  let tool=null,k=0;
+  for(const s of secs){k++;const q=solve(s,lastC);
+    if(!Array.isArray(q)){errs.push(five?`Dòng ${q.e.n}: nguyên công ${k} cần nghiêng bàn ${q.need.toFixed(1)}°, vượt giới hạn ${o.tMin}° đến ${o.tMax}°.`:`Dòng ${q.e.n}: nguyên công ${k} không cắt từ trên xuống theo Z của phôi. Máy 3 trục không chạy được, hãy tách thành file riêng cho mỗi lần gá.`);continue}
+    const z=s.pre.filter(e=>e.t=='sec').at(-1)?.z,first=s.m[0];if(z&&z.every(isFinite)&&vlen(vsub(unit(z),first.d))>.002&&!s.m.some(e=>e.d&&vlen(vsub(e.d,first.d))>.002))errs.push(`Dòng ${first.n}: hướng trục dao không khớp với CSYS. File này dùng cách ghi khác, hãy gửi file để kiểm tra.`);
+    for(const x of q){info.tilt[0]=Math.min(info.tilt[0],x[0]);info.tilt[1]=Math.max(info.tilt[1],x[0])}
+    const multi=q.some(x=>Math.abs(x[0]-q[0][0])>1e-6||Math.abs(x[1]-q[0][1])>1e-6),need=five&&(AB||multi||Math.abs(q[0][0])>.0005||Math.abs(q[0][1])>.0005),nt=s.pre.filter(e=>e.t=='tool').at(-1)?.n??tool,isNew=nt!==tool||k==1;
+    if(nt===null){errs.push(`Dòng ${first.n}: chưa có lệnh gọi dao (LOAD/TOOL).`);break}
+    const stay=!isNew&&!rtcp&&!need;out.push('',`(Nguyen cong ${k}, T${nt})`);if(!stay)retract();
+    if(isNew){const t=P.tools.find(t=>t.n==nt);coolant(9);out.push('M5');spin=null;out.push(`(MSG, Lap dao T${nt} D${f3(t.d)}${t.name?' '+asc(t.name).trim().slice(0,30):''} roi bam Cycle Start)`,'M0','G43.1 Z'+f3(o.len[nt]));tool=nt}
+    for(const e of s.pre)if(e.t=='spin')want=e;else if(e.t=='stop'||e.t=='dwell')misc(e);
+    if(five)rotate(...q[0]);spindle();const cl=s.pre.filter(e=>e.t=='cool').at(-1);if(cl)coolant(cl.m);force();
+    const p0=first.t=='drill'?mad(first.p,first.d,first.c.ret):first.p;dir=first.d;
+    if(first.t=='arc'){errs.push(`Dòng ${first.n}: nguyên công bắt đầu bằng cung tròn.`);continue}
+    if(need){setR(true);if(o.app>0)move(0,mad(p0,dir,o.app),null,0,first.n);move(first.t=='go'&&!first.rapid&&first.f>0?1:0,p0,null,first.f,first.n)}
+    else{if(stay&&pos&&pos[2]<p0[2])move(0,[pos[0],pos[1],p0[2]]);const top=Math.max(p0[2],stay&&pos?pos[2]:-Infinity);if(stay)move(0,[p0[0],p0[1],top]);else{out.push(`G0 X${f3(p0[0])} Y${f3(p0[1])}`);force()}move(0,p0)}
+    let i=0;const five5=need&&multi;
+    s.m.forEach((e,j)=>{if(!mot(e))return misc(e);const w=five5?q[i]:null,w0=i?q[i-1]:q[0];i++;
+      if(e.t=='go'){if(j)move(e.rapid?0:1,e.p,w,e.f,e.n)}
+      else if(e.t=='arc'){const ax=e.ax,a=vsub(pos,e.c),b=vsub(e.p,e.c),ha=dot(a,ax),hb=dot(b,ax),u=mad(a,ax,-ha),v=mad(b,ax,-hb),r=vlen(u),r1=vlen(v);
+        if(Math.abs(r-r1)>.02||r<1e-4){errs.push(`Dòng ${e.n}: cung tròn có bán kính đầu ${r.toFixed(3)} và cuối ${r1.toFixed(3)} không khớp.`);pos=e.p;return}
+        const x=u.map(t=>t/r),y=cross(ax,x);let g=Math.atan2(dot(v,y),dot(v,x));if(vlen(vsub(u,v))<2e-5)g=2*Math.PI;else if(g<=0)g+=2*Math.PI;
+        const full=g>=2*Math.PI-1e-9,L=g*r,flat=Math.abs(ax[2])>.999999,native=!need&&flat&&L>.02&&(full||(2*Math.PI-g)*r>.02)&&Math.abs(r-r1)<.003;
+        if(native){const i0=f3(-u[0]),j0=f3(-u[1]),d=vsub(e.p,pos);if(!(e.f>0)){errs.push(`Dòng ${e.n}: cung tròn không có tốc độ ăn dao.`);return}mod.G=undefined;const s=String(+e.f.toFixed(1)),F=mod.F!==s?' F'+s:'';out.push(`${ax[2]>0?'G3':'G2'} X${f3(e.p[0])} Y${f3(e.p[1])}${Math.abs(d[2])>1e-6?' Z'+f3(e.p[2]):''} I${i0} J${j0}${F}`);['X','Y','Z'].forEach((l,h)=>mod[l]=f3(e.p[h]));mod.F=s;pos=e.p;return}
+        const N=Math.max(1,Math.ceil(g/(2*Math.acos(Math.max(.5,1-.002/r))))),p0=pos;
+        for(let h=1;h<=N;h++){const t=h/N,G=g*t,R=r+(r1-r)*t,p=h==N?e.p:e.c.map((c,m)=>c+ax[m]*(ha+(hb-ha)*t)+R*(x[m]*Math.cos(G)+y[m]*Math.sin(G)));move(1,p,w?[w0[0]+(w[0]-w0[0])*t,w0[1]+(w[1]-w0[1])*t]:null,e.f,e.n)}}
+      else{const c=e.c,at=h=>mad(e.p,e.d,h);if(w&&(Math.abs(w[0]-A)>1e-6||Math.abs(w[1]-C)>1e-6)){errs.push(`Dòng ${e.n}: các lỗ trong một chu trình có hướng khác nhau, chưa hỗ trợ.`);return}
+        move(0,at(c.ret));move(0,at(c.safe));const D=c.depth,chip=/^BRKCHP/.test(c.T);
+        if(/PECK|DEEP|BRKCHP/.test(c.T)){let z=0,step=c.first,nth=0;while(z<D-1e-6){const z1=Math.min(D,z+step);if(nth){if(!chip){move(0,at(c.safe));move(0,at(Math.min(c.safe,-z+.5)))}else move(1,at(-z+.5),null,c.feed*4,e.n)}move(1,at(-z1),null,c.feed,e.n);z=z1;nth++;step=/^VAR/.test(c.T)?Math.max(c.min||.2,step-c.dec):(c.sub>0?c.sub:c.first);if(nth>500){errs.push(`Dòng ${e.n}: bước khoan nhấp quá nhỏ.`);break}}}
+        else move(1,at(-D),null,c.feed,e.n);
+        if(c.dwell)out.push('G4 P'+ +c.dwell.toFixed(2));if(/REAM|BORE/.test(c.T))move(1,at(c.safe),null,c.feed,e.n);move(0,at(c.ret))}
+      dir=e.d});
+    lastC=five?C:0}
+  out.push('');retract();coolant(9);out.push('M5');if(five&&o.home)rotate(0,0);out.push('G49','M30');
+  if(jumps.length){const m=jumps.reduce((a,b)=>b[1]>a[1]?b:a);warns.push(`Có ${jumps.length} chỗ bàn trên quay hơn 45° trong một lệnh khi dao còn ở gần phôi, lớn nhất ${Math.round(m[1])}° (dòng ${m[0]} của file APT). Xem đoạn đó trên trang mô phỏng.`)}
+  if(errs.length>12)errs.splice(12,errs.length,`Còn ${errs.length-12} lỗi nữa.`);
+  return res()}
+/*ENDCORE*/
+const $=id=>document.getElementById(id),STORE='apt-post';
+const F=[['kind','Kiểu máy','',[['AB','5 trục A–B'],['AC','5 trục A–C'],['3X','3 trục']]],['tMin','Góc nghiêng nhỏ nhất (°)','0 là lúc mặt bàn nằm ngang. Máy A–B: lấy góc A trừ 90.',-90],['tMax','Góc nghiêng lớn nhất (°)','',30],['retZ','Z rút dao (MPos, mm)','Cao hơn mọi vật trên bàn ở mọi góc xoay, thấp hơn công tắc hành trình.',-5],['app','Khoảng tiếp cận (mm)','Dao dừng cách điểm bắt đầu rồi đi vào theo trục dao.',10],['delay','Chờ spindle (giây)','',3],['park','Đưa X, Y ra chỗ trống khi xoay bàn','Bật khi phôi cao, có thể chạm dao.',false],['parkX','X chỗ trống (MPos, mm)','',-5],['parkY','Y chỗ trống (MPos, mm)','',-5],['home','Đưa bàn về nằm ngang khi xong','',true]];
+$('cfg').innerHTML=F.map(([k,t,h,d])=>`<label class="f" id="f_${k}"><span>${t}${h?`<small>${h}</small>`:''}</span>${Array.isArray(d)?`<select id="c_${k}">${d.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select>`:typeof d=='boolean'?`<input type="checkbox" id="c_${k}"${d?' checked':''}>`:`<input type="number" step="any" id="c_${k}" value="${d}">`}</label>`).join('');
+let text='',name='',last=null,lens={};
+const base=()=>name.replace(/\.[^.]*$/,'')||'chuong-trinh',store=()=>{try{const f={};for(const[k,,,d]of F)f[k]=typeof d=='boolean'?$('c_'+k).checked:$('c_'+k).value;localStorage.setItem(STORE,JSON.stringify({f,lens}))}catch{}};
+function opts(){const o={len:{},name:base()},bad=[];for(const[k,t,,d]of F){const e=$('c_'+k);if(typeof d=='boolean')o[k]=e.checked;else if(Array.isArray(d))o[k]=e.value;else{o[k]=e.value.trim()===''?NaN:+e.value;const x=!isFinite(o[k])||(/^(app|delay)$/.test(k)&&o[k]<0)||(k=='retZ'&&o[k]>0);e.classList.toggle('bad',x&&!e.closest('.f').hidden);if(x&&!e.closest('.f').hidden)bad.push(`Ô “${t}” chưa đúng.`)}}
+  for(const n in lens)if(String(lens[n]).trim()!=='')o.len[n]=+lens[n];return[o,bad]}
+function note(t,c){const x=document.createElement('div');x.className='note '+c;x.textContent=t;$('msg').append(x)}
+function show(){const five=$('c_kind').value!='3X',park=$('c_park').checked;for(const k of['tMin','tMax','app','park','home'])$('f_'+k).hidden=!five;$('f_parkX').hidden=$('f_parkY').hidden=!five||!park}
+function run(){show();store();last=null;$('save').disabled=$('sim').disabled=true;$('out').hidden=true;$('info').innerHTML='';if(!text)return;const[o,bad]=opts();$('msg').innerHTML='';
+  if(bad.length)return bad.forEach(t=>note(t,'err'));last=convert(text,o);const{nc,errs,warns,info}=last;errs.forEach(t=>note(t,'err'));warns.forEach(t=>note(t,''));if(!errs.length)note('Đã đổi xong. Chạy thử không dao, phía trên phôi, trước khi cắt.','ok');
+  for(const t of info.tools){const e=$('t_'+t.n);if(e)e.classList.toggle('bad',!isFinite(o.len[t.n]??NaN))}
+  const r=(i)=>`${info.box[0][i].toFixed(2)} đến ${info.box[1][i].toFixed(2)}`,D=[['Nguyên công',info.secs]];if(info.stock)D.push(['Phôi trong file',info.stock+(info.inch?' (inch)':'')]);if(info.box&&!errs.length)D.push(['Vùng cắt X',r(0)],['Vùng cắt Y',r(1)],['Vùng cắt Z',r(2)]);if(info.five&&!errs.length)D.push(['Góc nghiêng dùng',info.tilt.map(x=>x.toFixed(1)+'°').join(' đến ')]);if(nc)D.push(['Số dòng G-code',nc.split('\n').length-1]);
+  for(const[a,b]of D){const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=a;d.textContent=b;$('info').append(t,d)}
+  if(nc){const l=nc.split('\n');$('out').textContent=l.slice(0,400).join('\n')+(l.length>400?`\n… còn ${l.length-400} dòng, tải file để xem hết`:'');$('out').hidden=false;$('save').disabled=false;$('sim').disabled=!HOST?.live||o.kind=='3X';$('sim').title=o.kind=='3X'?'Trang mô phỏng chỉ dành cho máy 5 trục':HOST?.live?'':'Mở công cụ từ trang index.html để dùng nút này'}}
+function load(n,t){name=n;text=t;$('fname').textContent=n;const T=parseApt(t).tools;$('toolBox').hidden=!T.length;$('tools').innerHTML='';for(const x of T){const r=document.createElement('tr');for(const v of['T'+x.n,+x.d.toFixed(3),x.name]){const d=document.createElement('td');d.textContent=v;r.append(d)}const d=document.createElement('td'),i=document.createElement('input');i.type='number';i.step='any';i.id='t_'+x.n;i.value=lens[x.n]??'';i.setAttribute('aria-label',`Chênh lệch chiều dài dao T${x.n}`);i.oninput=()=>{lens[x.n]=i.value;run()};d.append(i);r.append(d);$('tools').append(r)}run()}
+const take=async f=>{if(f)load(f.name,await f.text())};
+$('open').onclick=()=>$('file').click();$('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};$('cfg').addEventListener('input',run);
+addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over')});addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').classList.remove('over')});addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('over');take(e.dataTransfer.files[0])});
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([last.nc],{type:'text/plain'}));a.download=base()+'.nc';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('sim').onclick=()=>HOST.post('program',{name:base()+'.nc',text:last.nc,kind:$('c_kind').value[1]});
+// Khi mở trong index.html: chuyển trang và gửi chương trình sang trang mô phỏng qua trang chính
+const HOST=parent===self?null:{live:false,post:(op,x={})=>parent.postMessage({grbl:1,op,...x},'*')};
+if(HOST){addEventListener('message',e=>{const m=e.data;if(e.source!==parent||!m||m.grbl!==1)return;if(m.op=='hello'){HOST.live=true;run()}else if(m.op=='leave')HOST.post('left',{ok:true})});
+  document.addEventListener('click',e=>{const a=HOST.live&&e.target.closest('a[href]'),t=a&&/^index\.html(?:#(.*))?$/.exec(a.getAttribute('href'));if(t){e.preventDefault();HOST.post('nav',{to:t[1]||''})}})}
+try{const s=JSON.parse(localStorage.getItem(STORE)||'null');if(s){lens=s.lens||{};for(const[k,,,d]of F)if(k in s.f){const e=$('c_'+k);if(typeof d=='boolean')e.checked=!!s.f[k];else e.value=s.f[k];if(Array.isArray(d)&&e.selectedIndex<0)e.selectedIndex=0}}}catch{lens={}}
+show();$('how').open=true;HOST?.post('ready');
+</script>
+</body>
+</html>

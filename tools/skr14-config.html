@@ -11,7 +11,7 @@
 header{position:sticky;top:0;z-index:6;background:var(--card);border-bottom:1px solid var(--line)}
 .bar{max-width:1480px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .logo{display:flex;align-items:center;gap:10px;color:var(--tx);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}.logo small{font-size:13px;font-weight:400;color:var(--mut);margin-left:4px}
-.nav{display:flex;gap:4px}.nav a{color:var(--mut);text-decoration:none;padding:7px 13px;border-radius:8px;white-space:nowrap}.nav a:hover{background:var(--well);color:var(--tx)}.nav a[aria-current]{background:var(--well);color:var(--tx);font-weight:600}
+.nav{display:flex;flex-wrap:wrap;gap:4px}.nav a{color:var(--mut);text-decoration:none;padding:7px 13px;border-radius:8px;white-space:nowrap}.nav a:hover{background:var(--well);color:var(--tx)}.nav a[aria-current]{background:var(--well);color:var(--tx);font-weight:600}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #state{display:inline-flex;align-items:center;gap:7px;color:var(--mut);white-space:nowrap}#state::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mut)}#state.on{color:var(--tx)}#state.on::before{background:var(--ok)}
 h2{font-size:15px;margin:0 0 4px;font-weight:600}h3{font-size:13px}.side{margin-left:auto}
@@ -60,7 +60,7 @@ code,.mono{font-family:Consolas,monospace}
 <body>
 <header><div class="bar">
   <a class="logo" href="index.html" title="Trang chính"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="15" cy="20" rx="12" ry="5.5" fill="none" stroke="var(--sim)" stroke-width="2.5"/><path d="M12 2h6v8l-3 8-3-8z" fill="var(--ink)"/><circle cx="15" cy="20" r="2.4" fill="var(--real)"/></svg><span>grblHAL <small>SKR 1.4 Turbo</small></span></a>
-  <nav class="nav" aria-label="Các công cụ"><a href="index.html#cau-hinh" aria-current="page">Cấu hình board</a><a href="index.html#mo-phong">Mô phỏng RTCP</a></nav>
+  <nav class="nav" aria-label="Các công cụ"><a href="index.html#cau-hinh" aria-current="page">Cấu hình board</a><a href="index.html#mo-phong">Mô phỏng RTCP</a><a href="index.html#solidworks">SOLIDWORKS CAM</a></nav>
   <h1 class="sr">Cấu hình grblHAL – SKR 1.4</h1>
   <span id="state" class="side">Chưa kết nối</span>
   <button id="reload" disabled>Đọc lại từ board</button>
